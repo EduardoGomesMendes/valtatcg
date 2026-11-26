@@ -58,8 +58,10 @@ function abrirPassoAPassoDoIos() {
   passos.className = 'text--sm janela--passos';
   for (const texto of [
     'Abra este site no Safari.',
-    'Toque no botão Compartilhar (o quadrado com a seta para cima).',
-    'Escolha "Adicionar à Tela de Início" e confirme.',
+    // No iOS 26 o Compartilhar costuma ficar dentro dos três pontinhos, e a tela de adicionar pergunta se abre como app.
+    'Toque no botão Compartilhar (o quadrado com a seta para cima). Se não estiver à vista, toque antes nos três pontinhos (…).',
+    'Role a lista e toque em "Adicionar à Tela de Início".',
+    'Se aparecer a opção de abrir como app, deixe ligada. Toque em "Adicionar".',
   ]) {
     const item = document.createElement('li');
     item.textContent = texto;
