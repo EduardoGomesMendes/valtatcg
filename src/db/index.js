@@ -84,6 +84,7 @@ db.exec(`UPDATE colecao_item SET condicao = CASE condicao
 adicionarColunaSeFaltando('carta_cache', 'visto_em', 'TEXT');
 db.exec("UPDATE carta_cache SET visto_em = COALESCE(preco_atualizado_em, criado_em) WHERE visto_em IS NULL");
 // Logo da loja (arquivo em data/logos) e prazo de 48 h para o administrador revisar o cadastro.
+adicionarColunaSeFaltando('sessoes', 'persistente', 'INTEGER NOT NULL DEFAULT 0');
 adicionarColunaSeFaltando('lojas', 'logo_mime', 'TEXT');
 adicionarColunaSeFaltando('lojas', 'logo_atualizado_em', 'TEXT');
 adicionarColunaSeFaltando('lojas', 'prazo_revisao_em', 'TEXT');

@@ -44,9 +44,12 @@ export function rotasAcesso() {
     }
 
     limparFalhas(chave);
-    const token = usuarios.abrirSessao(usuario.id);
-    gravarCookieSessao(res, token);
-    res.json({ usuario });
+    // Sessão longa só quando a tela diz que é o app instalado no celular (booleano `true`), e nunca para
+    // administrador. É um aviso do próprio aparelho: forjá-lo só muda quanto dura a sessão de quem já tem a senha.
+    const continuaConectado = req.body?.appDoCelular === true && !usuario.admin;
+    const token = usuarios.abrirSessao(usuario.id, { lembrar: continuaConectado });
+    gravarCookieSessao(res, token, { dias: continuaConectado ? config.sessao.lembrarMaximoDias : 0 });
+    res.json({ usuario, continuaConectado });
   });
 
   rotas.post('/sair', (req, res) => {

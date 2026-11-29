@@ -18,17 +18,18 @@ export function lerCookie(req, nome) {
 /**
  * Grava o cookie da sessão.
  *
- * SEM Max-Age e SEM Expires de propósito: assim ele é um "cookie de sessão",
- * que o navegador apaga ao fechar. Só isso não basta — ver usuarioDaSessao()
- * em auth/usuarios.repo.js, que é quem realmente garante o prazo.
+ * Por padrão SEM Max-Age e SEM Expires: é um "cookie de sessão", que o navegador apaga ao fechar. Só no app do
+ * celular (`dias` > 0) ele sobrevive ao fechamento do app. Em qualquer caso quem realmente garante o prazo é
+ * usuarioDaSessao() em auth/usuarios.repo.js.
  */
-export function gravarCookieSessao(res, token) {
+export function gravarCookieSessao(res, token, { dias = 0 } = {}) {
   const partes = [
     `${NOME_COOKIE}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Strict',
   ];
+  if (dias > 0) partes.push(`Max-Age=${Math.round(dias * 24 * 60 * 60)}`);
   if (config.servidor.https) partes.push('Secure');
   if (config.servidor.dominioCookie) partes.push(`Domain=${config.servidor.dominioCookie}`);
   res.setHeader('Set-Cookie', partes.join('; '));

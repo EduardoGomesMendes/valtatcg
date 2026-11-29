@@ -17,6 +17,12 @@ export function modoDeInstalacao({ temConvite, instalado, userAgent = '', plataf
   return ios ? 'ios' : null;
 }
 
+/** Está aberto como app instalado num celular ou tablet? (App instalado no computador não conta.) Conta pura. */
+export function noAppDoCelular({ instalado, userAgent = '', plataforma = '', toques = 0 }) {
+  if (!instalado) return false;
+  return /Android|iPhone|iPad|iPod/.test(userAgent) || (plataforma === 'MacIntel' && toques > 1);
+}
+
 let convite = null;
 let instalado = false;
 

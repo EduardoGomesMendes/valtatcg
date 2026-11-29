@@ -1,4 +1,5 @@
 import { api, avisar } from './api.js';
+import { noAppDoCelular } from './app-instalavel.js';
 
 const $abaEntrar = document.getElementById('aba-entrar');
 const $abaRegistrar = document.getElementById('aba-registrar');
@@ -56,6 +57,15 @@ $nascimento.addEventListener('input', () => {
   camposResponsavel.forEach((campo) => { campo.required = menor; });
 });
 
+// Só no app instalado no celular a pessoa fica conectada; no navegador a sessão continua curta, como sempre.
+const appDoCelular = noAppDoCelular({
+  instalado: window.matchMedia?.('(display-mode: standalone)').matches === true || navigator.standalone === true,
+  userAgent: navigator.userAgent,
+  plataforma: navigator.platform,
+  toques: navigator.maxTouchPoints,
+});
+document.getElementById('nota-app').classList.toggle('hidden', !appDoCelular);
+
 $abaEntrar.addEventListener('click', () => mostrarAba('entrar'));
 $abaRegistrar.addEventListener('click', () => mostrarAba('registrar'));
 
@@ -66,6 +76,7 @@ $formEntrar.addEventListener('submit', async (ev) => {
   $btnEntrar.textContent = 'Entrando…';
 
   const dados = Object.fromEntries(new FormData($formEntrar).entries());
+  dados.appDoCelular = appDoCelular;
   try {
     await api('/entrar', { method: 'POST', body: JSON.stringify(dados) });
     window.location.href = destino();

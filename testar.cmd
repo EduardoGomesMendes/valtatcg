@@ -95,4 +95,7 @@ echo.
 echo  --- velocidade ---
 node testes/velocidade.teste.js
 echo.
+echo  --- sessao ---
+node testes/sessao.teste.js
+echo.
 pause

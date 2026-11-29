@@ -359,7 +359,10 @@ export function atualizarPerfil(usuarioId, { nome, email, usuario, senhaAtual } 
 /* Autenticação e sessões                                              */
 /* ------------------------------------------------------------------ */
 
-const { inatividadeMinutos: INATIVIDADE_MIN, duracaoHoras: DURACAO_SESSAO_HORAS } = config.sessao;
+const {
+  inatividadeMinutos: INATIVIDADE_MIN, duracaoHoras: DURACAO_SESSAO_HORAS,
+  lembrarDias: LEMBRAR_DIAS, lembrarMaximoDias: LEMBRAR_MAXIMO_DIAS,
+} = config.sessao;
 
 /*
   O painel pode se atualizar sozinho periodicamente. Registrar "último uso" a
@@ -386,13 +389,25 @@ export function autenticar(identificador, senha) {
   return semSegredos(usuario);
 }
 
-export function abrirSessao(usuarioId) {
+/**
+ * `lembrar` = entrou pelo app instalado no celular: prazos em dias em vez de minutos.
+ * Administrador nunca ganha sessão longa (a conta dele enxerga dados de menores).
+ */
+export function abrirSessao(usuarioId, { lembrar = false } = {}) {
   const token = randomBytes(32).toString('hex');
+  const persistente = lembrar && !buscarPorId(usuarioId)?.admin ? 1 : 0;
   db.prepare(
-    `INSERT INTO sessoes (token_hash, usuario_id, ultimo_uso, expira_em)
-     VALUES (?, ?, datetime('now'), datetime('now', ?))`,
-  ).run(hashDoToken(token), Number(usuarioId), `+${DURACAO_SESSAO_HORAS} hours`);
+    `INSERT INTO sessoes (token_hash, usuario_id, ultimo_uso, expira_em, persistente)
+     VALUES (?, ?, datetime('now'), datetime('now', ?), ?)`,
+  ).run(hashDoToken(token), Number(usuarioId), persistente ? `+${LEMBRAR_MAXIMO_DIAS} days` : `+${DURACAO_SESSAO_HORAS} hours`, persistente);
   return token;
+}
+
+/** Apaga sessões que já não valem (venceram ou ficaram paradas além até do prazo longo). */
+export function limparSessoesVencidas() {
+  return db.prepare(
+    `DELETE FROM sessoes WHERE expira_em <= datetime('now') OR COALESCE(ultimo_uso, criado_em) <= datetime('now', ?)`,
+  ).run(`-${LEMBRAR_DIAS} days`).changes;
 }
 
 export function usuarioDaSessao(token) {
@@ -406,7 +421,8 @@ export function usuarioDaSessao(token) {
   const emMs = (texto) => new Date(`${String(texto).replace(' ', 'T')}Z`).getTime();
 
   const venceu = !(emMs(sessao.expira_em) > agoraMs);
-  const parada = !(emMs(sessao.ultimo_uso ?? sessao.criado_em) > agoraMs - INATIVIDADE_MIN * 60000);
+  const minutosParada = sessao.persistente ? LEMBRAR_DIAS * 24 * 60 : INATIVIDADE_MIN;
+  const parada = !(emMs(sessao.ultimo_uso ?? sessao.criado_em) > agoraMs - minutosParada * 60000);
 
   if (venceu || parada) {
     db.prepare('DELETE FROM sessoes WHERE token_hash = ?').run(hash);
@@ -415,6 +431,11 @@ export function usuarioDaSessao(token) {
 
   const usuario = buscarPorId(sessao.usuario_id);
   if (!usuario || usuario.suspenso) return null;
+  // Virou administrador com uma sessão longa aberta: ela não vale mais, tem que entrar de novo.
+  if (sessao.persistente && usuario.admin) {
+    db.prepare('DELETE FROM sessoes WHERE token_hash = ?').run(hash);
+    return null;
+  }
 
   db.prepare(
     `UPDATE sessoes SET ultimo_uso = datetime('now')

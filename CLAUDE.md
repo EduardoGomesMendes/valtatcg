@@ -206,6 +206,15 @@ O servidor fica longe (~230 ms de ida e volta), então cada pedido a mais é tel
 - O menu de baixo é desenhado antes de qualquer chamada ao servidor; o service worker usa navigation preload.
 - O bloqueio do fórum confere o caminho **decodificado e normalizado**: `//forum/` ou `/%66orum/` passavam antes.
 
+## Quanto dura o login
+
+- **No navegador (site):** 30 min sem uso, no máximo 12 h, cookie apagado ao fechar (como sempre).
+- **No app instalado no celular:** continua conectado, 30 dias sem uso, no máximo 90 (`SESSAO_LEMBRAR_DIAS`,
+  `SESSAO_LEMBRAR_MAXIMO_DIAS`). A tela de entrar manda `appDoCelular: true`; o dono pediu que fosse só no app.
+- **Administrador nunca** ganha sessão longa (enxerga dados de menores); quem vira admin perde a que tinha.
+- "Sair", troca/redefinição de senha e suspensão encerram antes do prazo. Mudar prazos = atualizar a Política de
+  Privacidade (seções de retenção e cookies) no mesmo commit.
+
 ## App instalável no celular (PWA)
 
 Não é app de loja: é o próprio site instalado (`manifest.webmanifest`, ícones `app-*.png` e `apple-touch-icon.png`,

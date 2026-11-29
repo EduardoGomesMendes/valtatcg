@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS sessoes (
   usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
   criado_em TEXT NOT NULL DEFAULT (datetime('now')),
   ultimo_uso TEXT,
-  expira_em TEXT NOT NULL
+  expira_em TEXT NOT NULL,
+  persistente INTEGER NOT NULL DEFAULT 0
 );
 
 -- Cache local das cartas consultadas na pokemontcg.io. `id` é o id da carta

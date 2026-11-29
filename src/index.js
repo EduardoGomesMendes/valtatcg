@@ -6,6 +6,7 @@ import { iniciarJobDePrecos } from './portfolio/precos.job.js';
 import { iniciarJobDoMercado } from './mercado/mercado.job.js';
 import { pagamento } from './pagamento/index.js';
 import { apagarPassados } from './comunidade/eventos.repo.js';
+import { limparSessoesVencidas } from './auth/usuarios.repo.js';
 import { apagarBloqueiosAntigos } from './comunidade/moderacao.js';
 import { apagarHistoricoDeCartasNaoPossuidas } from './portfolio/precos.repo.js';
 import { limparAntigos as limparPedidosDeCadastro } from './auth/cadastros.repo.js';
@@ -102,6 +103,7 @@ async function iniciar() {
       limparPedidosDeCadastro();
       limparPedidosDeSenha();
       limparCotasAntigas();
+      limparSessoesVencidas();
       const b = apagarBloqueiosAntigos();
       if (b) log.info(`registros antigos de mensagens bloqueadas apagados: ${b}`);
     } catch (erro) {

@@ -31,6 +31,9 @@ export const config = {
     inatividadeMinutos: num(process.env.SESSAO_INATIVIDADE_MIN, 30),
     // Teto absoluto, contado da hora do login.
     duracaoHoras: num(process.env.SESSAO_HORAS, 12),
+    // Só no app instalado no celular (não no site, nem para administrador): dias sem uso e teto.
+    lembrarDias: num(process.env.SESSAO_LEMBRAR_DIAS, 30),
+    lembrarMaximoDias: num(process.env.SESSAO_LEMBRAR_MAXIMO_DIAS, 90),
   },
 
   pokemontcg: {
