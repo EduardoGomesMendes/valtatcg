@@ -191,6 +191,21 @@ cursor que segue o mouse, o dedo ou as setas do teclado, e o cabeçalho troca pa
   só no cabeçalho, ao tocar). `touch-action: pan-y` no canvas: arrastar na horizontal move o cursor, na vertical rola a página.
 - O gráfico da página de uma carta (`carta.js`) continua o antigo, estático.
 
+## Abertura da coleção e troca de página
+
+`/colecao/` é a tela de abertura do app: valor, variação do período, gráfico de borda a borda, períodos e **Mais
+valiosas** (4 cartas, preço da unidade e variação desde o último registro) antes de qualquer outra coisa; custo e
+ganho (escondidos se nenhuma carta tem preço pago), cartas e avisos vêm depois.
+
+O servidor fica longe (~230 ms de ida e volta), então cada pedido a mais é tela preta:
+- `/assets` sai com versão no endereço (`src/api/arquivos-versionados.js`): o celular guarda por um ano e só baixa de
+  novo quando um arquivo muda. Sem passo de build: o servidor reescreve os endereços nas páginas. Por isso
+  **importar sempre por caminho relativo** (`./api.js`, nunca `/assets/js/api.js`) e, em imagem criada por script,
+  `new URL('../img/x', import.meta.url)`. `offline.html` fica de fora de propósito.
+- `@view-transition { navigation: auto }` mantém a página atual até a próxima estar pronta (sem piscar preto).
+- O menu de baixo é desenhado antes de qualquer chamada ao servidor; o service worker usa navigation preload.
+- O bloqueio do fórum confere o caminho **decodificado e normalizado**: `//forum/` ou `/%66orum/` passavam antes.
+
 ## App instalável no celular (PWA)
 
 Não é app de loja: é o próprio site instalado (`manifest.webmanifest`, ícones `app-*.png` e `apple-touch-icon.png`,

@@ -80,6 +80,22 @@ console.log('\n--- gráfico da coleção: o cursor ---');
   ok('fora das pontas escolhe a ponta', g.indiceMaisProximo(pos, -3) === 0 && g.indiceMaisProximo(pos, 9) === 2);
 }
 
+console.log('\n--- abertura da coleção: mais valiosas ---');
+{
+  const itens = [
+    { nome: 'barata', preco_estimado_usd: 2 },
+    { nome: 'cara danificada', preco_estimado_usd: 10, preco_mercado_usd: 40 },
+    { nome: 'sem preço', preco_estimado_usd: null, preco_mercado_usd: null },
+    { nome: 'só preço padrão', preco_estimado_usd: null, preco_mercado_usd: 30 },
+    { nome: 'cara', preco_estimado_usd: 50 },
+    { nome: 'média', preco_estimado_usd: 8 },
+  ];
+  const nomes = g.maisValiosas(itens).map((i) => i.nome).join(', ');
+  ok('ordena pelo preço estimado (o estado pesa) e traz 4', nomes === 'cara, só preço padrão, cara danificada, média', nomes);
+  ok('carta sem preço fica de fora', g.maisValiosas([itens[2]]).length === 0);
+  ok('não muda a ordem da lista original', itens[0].nome === 'barata');
+}
+
 console.log('\n--- servidor: a série traz o histórico inteiro, não só 90 dias ---');
 const servidor = criarServidor().listen(0);
 await new Promise((r) => servidor.once('listening', r));

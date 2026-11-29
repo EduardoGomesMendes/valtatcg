@@ -210,6 +210,15 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 
 .app { min-height: 100vh; }
 
+/*
+  Troca de página sem tela preta: o navegador mantém a página atual na tela até a próxima estar pronta para desenhar
+  (Safari 18.2+, Chrome 126+; nos outros, nada muda).
+*/
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
 .topo {
   height: var(--altura-topo);
   position: sticky;
@@ -455,8 +464,24 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   outline-offset: 2px;
 }
 
-/* Reserva a altura das duas linhas do cabeçalho: o gráfico não pula ao trocar de período ou ao arrastar. */
-.grafico--cabecalho { min-height: 64px; }
+/* Reserva a altura das linhas do cabeçalho: o gráfico não pula quando os valores chegam ou ao arrastar. */
+.grafico--cabecalho { min-height: 88px; }
+
+/* Abertura da coleção: valor, variação e gráfico de borda a borda, sem moldura. */
+.carteira--titulo { margin: 0; }
+.carteira--valor { font-size: var(--font-size-3xl); line-height: var(--line-height-tight); letter-spacing: var(--tracking-tight); }
+.carteira--grafico { width: auto; margin-inline: calc(var(--space-6) * -1); }
+.carteira--grafico canvas { height: 240px; }
+.carteira--grafico .grafico--interativo { border-radius: 0; }
+
+.periodos .botao { min-width: 48px; min-height: 36px; border-radius: 999px; }
+.periodos .botao--secundario { background-color: transparent; border-color: transparent; color: var(--color-text-muted); }
+
+.valiosa { padding: var(--space-2) 0; color: var(--color-text); text-decoration: none; border-bottom: 1px solid var(--color-border); }
+.valiosa--nome { min-width: 0; }
+.valiosa--titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.valiosas--todas { align-self: center; padding: var(--space-2); color: var(--color-primary); }
+#minhas-cartas { scroll-margin-top: var(--altura-topo); }
 
 /* ==========================================================================
    Aviso / faixa de alerta

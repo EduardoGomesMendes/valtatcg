@@ -19,6 +19,8 @@ self.addEventListener('activate', (evento) => {
   evento.waitUntil(
     caches.keys()
       .then((nomes) => Promise.all(nomes.filter((n) => n !== VERSAO).map((n) => caches.delete(n))))
+      // Sem isso, cada troca de página espera o service worker acordar antes de pedir a página (tela preta mais longa).
+      .then(() => self.registration?.navigationPreload?.enable())
       .then(() => self.clients.claim()),
   );
 });
@@ -30,7 +32,12 @@ self.addEventListener('fetch', (evento) => {
   if (url.origin !== self.location.origin) return;
 
   if (pedido.mode === 'navigate') {
-    evento.respondWith(fetch(pedido).catch(() => caches.match('/offline.html')));
+    // A resposta adiantada pelo navegador (preload), se houver; senão pede normalmente. Nada é guardado.
+    evento.respondWith(
+      Promise.resolve(evento.preloadResponse)
+        .then((adiantada) => adiantada || fetch(pedido))
+        .catch(() => caches.match('/offline.html')),
+    );
     return;
   }
   if (GUARDADOS.includes(url.pathname)) {

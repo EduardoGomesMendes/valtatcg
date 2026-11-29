@@ -1,11 +1,13 @@
 import { api, avisar, avisarComAssinatura, el, limpar, dolar, dataSimples, prepararCabecalho } from './api.js';
 import { carregarCambio, cambioAtual, preco, formatarReais, elementoVariacao, notaDoCambio } from './moeda.js';
-import { PERIODOS, periodoDaChave, periodoInicial, recortar, variacaoDoPeriodo, dataBr, hojeLocal, criarGrafico } from './grafico-colecao.js';
+import { PERIODOS, periodoDaChave, periodoInicial, recortar, variacaoDoPeriodo, maisValiosas, dataBr, hojeLocal, criarGrafico } from './grafico-colecao.js';
 import { VARIANTES, rotuloDaVariante, carregarEstados, campoSelect, campoEstado, campoComRotulo, campoPreco, campoData } from './opcoes-carta.js';
 
 prepararCabecalho();
 
-const $valorAtual = document.getElementById('valor-atual');
+const $resumo = document.getElementById('resumo');
+const $valiosas = document.getElementById('mais-valiosas');
+const $listaValiosas = document.getElementById('lista-valiosas');
 const $valorCusto = document.getElementById('valor-custo');
 const $valorGanho = document.getElementById('valor-ganho');
 const $lista = document.getElementById('lista-itens');
@@ -22,7 +24,7 @@ $btnSair.addEventListener('click', async () => {
   window.location.href = '/entrar/';
 });
 
-const $graficoCabecalho = document.getElementById('grafico-cabecalho');
+const $graficoCaixa = document.getElementById('grafico-caixa');
 const $graficoValor = document.getElementById('grafico-valor');
 const $graficoDetalhe = document.getElementById('grafico-detalhe');
 const $graficoPeriodos = document.getElementById('grafico-periodos');
@@ -103,11 +105,17 @@ function desenharGrafico(serie, resumo) {
   formatarValor = resumo.moeda === 'BRL' ? formatarReais : dolar;
   $legenda.classList.add('hidden');
 
+  // Sem 2 dias de histórico não há linha: o valor de hoje continua na tela, e o gráfico some em vez de ficar vazio.
   if (serie.length < 2) {
-    $graficoCabecalho.classList.add('hidden');
+    $graficoCaixa.classList.add('hidden');
     $graficoPeriodos.classList.add('hidden');
     grafico.definir([]);
-    avisar($avisoGrafico, 'O gráfico aparece depois de alguns dias com cartas na coleção — o histórico é construído dia a dia, a pokemontcg.io não tem preço retroativo.', 'info');
+    $graficoValor.textContent = formatarValor(resumo.valorAtual);
+    $graficoDetalhe.className = 'text--sm text--muted';
+    $graficoDetalhe.textContent = resumo.totalItens
+      ? 'A variação e o gráfico aparecem depois de alguns dias: o histórico é construído dia a dia.'
+      : 'Adicione sua primeira carta para acompanhar o valor.';
+    avisar($avisoGrafico, null);
     return;
   }
 
@@ -116,7 +124,7 @@ function desenharGrafico(serie, resumo) {
     montarSeletorDePeriodo();
     periodoAtual = periodoDaChave(periodoInicial(serie, hojeLocal()));
   }
-  $graficoCabecalho.classList.remove('hidden');
+  $graficoCaixa.classList.remove('hidden');
   $graficoPeriodos.classList.remove('hidden');
   mostrarPeriodo();
 }
@@ -280,18 +288,48 @@ function cartaoItem(item) {
   return cartao;
 }
 
+/** As cartas de maior valor, como na abertura: nome, estado/versão, preço da unidade e a variação desde o último registro. */
+function mostrarMaisValiosas(itens) {
+  limpar($listaValiosas);
+  const primeiras = maisValiosas(itens);
+  $valiosas.classList.toggle('hidden', primeiras.length === 0);
+  for (const item of primeiras) {
+    const linha = el('a', 'valiosa flex items--center justify--content--between gap--3', '');
+    linha.href = `/carta/?id=${encodeURIComponent(item.carta_id)}`;
+
+    const nome = el('span', 'flex flex--col valiosa--nome', '');
+    const detalhes = [item.condicao, item.variante ? rotuloDaVariante(item.variante) : null].filter(Boolean).join(' • ');
+    nome.append(el('span', 'text--sm weight--semibold valiosa--titulo', item.nome), el('span', 'text--xs text--muted', detalhes || item.set_nome || ''));
+
+    const valor = el('span', 'flex flex--col items--end nao--encolhe', '');
+    valor.append(el('span', 'text--sm weight--semibold', preco(item.preco_estimado_usd ?? item.preco_mercado_usd)));
+    const pct = item.variacao?.percentual;
+    if (Number.isFinite(pct)) {
+      const texto = `${sinalDe(pct)}${Math.abs(pct).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+      const marca = el('span', `text--xs ${pct > 0 ? 'text--success' : pct < 0 ? 'text--danger' : 'text--muted'}`, texto);
+      marca.title = `Variação desde ${dataSimples(item.variacao.desde)}`;
+      valor.append(marca);
+    }
+
+    linha.append(nome, valor);
+    $listaValiosas.append(linha);
+  }
+}
+
 async function carregar() {
   try {
     // A cotação precisa estar carregada antes de desenhar os cartões (o preço de cada carta é convertido na tela).
     const [resumo, colecao] = await Promise.all([api('/colecao/resumo'), api('/colecao'), carregarCambio(), carregarEstados()]);
 
     const formatar = resumo.moeda === 'BRL' ? formatarReais : dolar;
-    $valorAtual.textContent = formatar(resumo.valorAtual);
     $valorCusto.textContent = formatar(resumo.custo);
     $valorGanho.textContent = formatar(resumo.ganho);
     $notaCambio.textContent = notaDoCambio();
     $valorGanho.classList.toggle('text--success', resumo.ganho >= 0);
     $valorGanho.classList.toggle('text--danger', resumo.ganho < 0);
+
+    // Sem nenhum preço pago, "Custo R$ 0,00" e "Ganho R$ 0,00" só ocupam espaço: fica apenas o convite para informar.
+    $resumo.classList.toggle('hidden', resumo.itensSemCusto >= resumo.totalItens);
 
     // Carta sem preço pago fica fora do custo e do ganho (senão o valor inteiro viraria lucro): a tela diz isso e pede o preço.
     if (resumo.itensSemCusto > 0) {
@@ -303,6 +341,7 @@ async function carregar() {
     }
 
     desenharGrafico(resumo.serie, resumo);
+    mostrarMaisValiosas(colecao.itens);
 
     limpar($lista);
     if (!colecao.itens.length) {

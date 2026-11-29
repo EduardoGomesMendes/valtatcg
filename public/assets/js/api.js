@@ -144,7 +144,8 @@ export function montarCabecalhoLogado(ativo) {
   const marca = el('a', 'flex items--center gap--2', '');
   marca.href = '/colecao/';
   const simbolo = el('img', 'marca--simbolo', '');
-  simbolo.src = '/assets/img/logo-simbolo.svg';
+  // Relativo ao próprio script: herda o endereço com versão, e o logo não é pedido de novo a cada página.
+  simbolo.src = new URL('../img/logo-simbolo.svg', import.meta.url).pathname;
   simbolo.alt = '';
   simbolo.width = 32;
   simbolo.height = 32;
@@ -326,6 +327,8 @@ function adicionarItensDoMenuMovel(usuario) {
  */
 export async function prepararCabecalho() {
   inicializarMenuAvatar();
+  // O menu de baixo não depende de nada do servidor: aparece junto com a página (sem sumir e voltar a cada troca).
+  montarBarraInferior();
 
   let estado;
   try {
@@ -340,7 +343,6 @@ export async function prepararCabecalho() {
     estado.usuario?.nome,
   );
 
-  montarBarraInferior();
   adicionarItensDoMenuMovel(estado.usuario);
 
   if (estado.usuario?.admin) {

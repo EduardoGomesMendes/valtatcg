@@ -92,4 +92,7 @@ echo.
 echo  --- app instalavel ---
 node testes/app.teste.js
 echo.
+echo  --- velocidade ---
+node testes/velocidade.teste.js
+echo.
 pause

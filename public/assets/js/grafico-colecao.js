@@ -95,6 +95,15 @@ export function indiceMaisProximo(posicoes, x) {
   return melhor;
 }
 
+/** As `quantas` cartas de maior preço por unidade (o estimado, que considera versão e estado). Sem preço fica de fora. */
+export function maisValiosas(itens, quantas = 4) {
+  const unitario = (i) => i.preco_estimado_usd ?? i.preco_mercado_usd;
+  return itens
+    .filter((i) => Number.isFinite(unitario(i)))
+    .sort((a, b) => unitario(b) - unitario(a))
+    .slice(0, quantas);
+}
+
 /* ==========================================================================
    Desenho
    ========================================================================== */

@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import { config } from '../config.js';
+import { arquivosVersionados, paginasVersionadas } from './arquivos-versionados.js';
 import { criarLog } from '../logger.js';
 import { identificar, exigirLogin, exigirAssinatura, exigirResponsavel } from './autenticacao.js';
 import { rotasAcesso } from './routes/acesso.rotas.js';
@@ -113,13 +114,28 @@ export function criarServidor() {
   app.use('/api', (req, res) => res.status(404).json({ erro: 'rota não encontrada' }));
 
   // O fórum só existe para quem está logado: visitante vai para o login e nada da página é entregue.
-  app.use('/forum', identificar, (req, res, next) => {
-    if (!req.usuario) return res.redirect(302, `/entrar/?destino=${encodeURIComponent(req.originalUrl)}`);
-    res.setHeader('Cache-Control', 'private, no-store');
-    next();
+  // A conferência é no caminho DECODIFICADO e normalizado, o mesmo que vai virar arquivo: "//forum/", "/%66orum/" ou
+  // "/lojas/..%2fforum/" chegariam à página por baixo de um bloqueio que só olhasse o endereço como foi escrito.
+  app.use((req, res, next) => {
+    let caminho;
+    try {
+      caminho = path.posix.normalize(`/${decodeURIComponent(req.path).replace(/\\/g, '/')}`);
+    } catch {
+      return res.status(400).end();
+    }
+    if (!/^\/+forum(\/|$)/i.test(caminho)) return next();
+    return identificar(req, res, () => {
+      if (!req.usuario) return res.redirect(302, `/entrar/?destino=${encodeURIComponent(req.originalUrl)}`);
+      res.setHeader('Cache-Control', 'private, no-store');
+      return next();
+    });
   });
 
-  app.use(express.static(path.join(config.raiz, 'public'), { extensions: ['html'] }));
+  // Páginas e arquivos com versão no endereço (ver arquivos-versionados.js). Depois do bloqueio do fórum, de propósito.
+  const publico = path.join(config.raiz, 'public');
+  app.use('/assets', arquivosVersionados(publico));
+  app.use(paginasVersionadas(publico));
+  app.use(express.static(publico, { extensions: ['html'] }));
 
   // eslint-disable-next-line no-unused-vars -- o Express exige os 4 parâmetros
   app.use((erro, req, res, next) => {
