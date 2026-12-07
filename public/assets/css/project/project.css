@@ -220,20 +220,81 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 }
 
 /*
-  Abertura do app: logo no meio da tela enquanto o login e a coleção carregam (ligada por js/abertura.js).
-  Fica por cima de tudo e some quando a página fica pronta.
+  Abertura do app (ligada por js/abertura.js): o fundo e a logo ficam por cima de tudo enquanto o login é conferido.
+  A logo surge com um fade curto; ao terminar, a tela inteira se dissolve (classe abertura--saindo) em vez de sumir de
+  uma vez. O fundo e a posição da logo são os mesmos das imagens de abertura do iPhone (img/abertura/), para não haver
+  salto entre uma e outra — se mudar aqui, gere as imagens de novo.
 */
+html.abertura::before,
 html.abertura::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background-color: var(--color-bg);
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+html.abertura::before {
+  background-image: radial-gradient(circle at 50% 50%, var(--color-surface-alt) 0, var(--color-bg) 62%);
+}
+html.abertura::after {
+  z-index: 1001;
   /* A logo vai dentro do CSS (cópia de img/logo-simbolo.svg): assim aparece junto com o fundo, sem esperar outra ida ao servidor. */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' role='img' aria-label='ValtaTCG'%3E%3Crect x='29' y='10' width='38' height='76' rx='9' fill='%234ADE80' transform='rotate(-22 48 86)'/%3E%3Crect x='29' y='10' width='38' height='76' rx='9' fill='%23FFFFFF' stroke='%230B0F0D' stroke-width='3' transform='rotate(22 48 86)'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: center;
   background-size: 96px 96px;
+  animation: abertura-logo 0.6s ease-out backwards;
+}
+html.abertura.abertura--saindo::before,
+html.abertura.abertura--saindo::after { opacity: 0; }
+@keyframes abertura-logo {
+  from { opacity: 0; transform: scale(0.88); }
+  to { opacity: 1; transform: none; }
+}
+
+/*
+  Carregando: enquanto os dados não chegam, o valor, o gráfico e as listas aparecem como blocos apagados que pulsam
+  (nunca um espaço vazio). Quando chegam, o <main> troca "carregando" por "surgindo" e o conteúdo entra com um fade curto (só nesta tela).
+*/
+.esqueleto--linha, .esqueleto--carta { display: none; }
+.carregando .esqueleto--linha,
+.carregando .esqueleto--carta {
+  display: block;
+  background-color: var(--color-surface-alt);
+  border-radius: var(--radius-sm);
+  animation: esqueleto-pulso 1.4s ease-in-out infinite;
+}
+.carregando .esqueleto--linha { height: 40px; margin-block: var(--space-1); }
+.carregando .esqueleto--carta { flex: 0 0 calc(50% - var(--space-3) / 2); aspect-ratio: 5 / 7; border-radius: var(--radius-md); }
+.carregando .carteira--valor,
+.carregando #grafico-detalhe,
+.carregando .carteira--grafico {
+  color: transparent;
+  background-color: var(--color-surface-alt);
+  border-radius: var(--radius-sm);
+  animation: esqueleto-pulso 1.4s ease-in-out infinite;
+}
+.carregando .carteira--valor { width: 190px; }
+.carregando #grafico-detalhe { width: 140px; min-height: 18px; }
+.carregando .carteira--grafico { border-radius: 0; }
+.carregando .carteira--grafico canvas { visibility: hidden; }
+@keyframes esqueleto-pulso { 50% { opacity: 0.5; } }
+
+.surgindo > * { animation: entrada-suave 0.4s ease-out backwards; }
+.surgindo > :nth-child(2) { animation-delay: 0.06s; }
+.surgindo > :nth-child(3) { animation-delay: 0.12s; }
+.surgindo > :nth-child(n + 4) { animation-delay: 0.18s; }
+@keyframes entrada-suave {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.abertura::before, html.abertura::after { transition: none; animation: none; }
+  .carregando .esqueleto--linha, .carregando .esqueleto--carta, .carregando .carteira--valor,
+  .carregando #grafico-detalhe, .carregando .carteira--grafico { animation: none; }
+  .surgindo > * { animation: none; }
 }
 
 .topo {

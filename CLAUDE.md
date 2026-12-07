@@ -206,6 +206,21 @@ O servidor fica longe (~230 ms de ida e volta), então cada pedido a mais é tel
 - O menu de baixo é desenhado antes de qualquer chamada ao servidor; o service worker usa navigation preload.
 - O bloqueio do fórum confere o caminho **decodificado e normalizado**: `//forum/` ou `/%66orum/` passavam antes.
 
+**Abertura do app (fluida, no modelo do Collectr).** Sequência: imagem de abertura do iPhone → logo da Valta → tela se
+dissolve → esqueleto → conteúdo entra com fade. Nada fica vazio nem pisca.
+- `js/abertura.js` (script comum, no `<head>` só de `/colecao/`) liga a classe `abertura` no `<html>` **só no app
+  instalado e só na 1ª página** (`sessionStorage`). O CSS (`html.abertura::before/::after`) desenha fundo + logo, com a
+  logo **embutida no CSS** (data URI: aparece junto com o fundo, sem outro pedido). Se mudar a logo, atualize a cópia.
+- `fecharAbertura()` (`api.js`) roda assim que o login é conferido: espera o mínimo de 700 ms (a logo termina de
+  surgir), dissolve em 400 ms e tira as classes. Rede de segurança: 8 s no próprio `abertura.js`.
+- `/colecao/` nasce com `<main class="carregando">`: valor, detalhe, gráfico e listas viram blocos que pulsam
+  (`.esqueleto--*`). Quando os dados chegam, `colecao.js` troca para `surgindo` e o conteúdo entra em sequência.
+  A entrada suave é só nesta tela (`.surgindo > *`), nunca em `.conteudo` geral, senão toda página atrasa.
+- `public/assets/img/abertura/<L>x<A>.png`: imagens `apple-touch-startup-image` (12 tamanhos de iPhone), com o
+  **mesmo fundo e logo** do CSS, para não haver salto. Geradas por script a partir do CSS; se mudar o fundo ou a logo,
+  gerar de novo. O iOS só lê essas imagens **na hora de adicionar à Tela de Início**: quem já instalou precisa remover
+  o app e adicionar de novo para ver a mudança.
+
 ## Quanto dura o login
 
 - **No navegador (site):** 30 min sem uso, no máximo 12 h, cookie apagado ao fechar (como sempre).

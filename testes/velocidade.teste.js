@@ -92,11 +92,46 @@ console.log('\n--- abertura do app (logo no lugar da tela escura) ---');
 const projectCss = fs.readFileSync(new URL('../public/assets/css/project/project.css', import.meta.url), 'utf8');
 const aberturaJs = fs.readFileSync(new URL('../public/assets/js/abertura.js', import.meta.url), 'utf8');
 const colecaoPagina = await (await fetch(`${base}/colecao/`)).text();
-const regraAbertura = /html\.abertura::after\s*{[^}]*}/.exec(projectCss)?.[0] ?? '';
-ok('a abertura mostra a logo por cima da página, com a cor de fundo do tema', regraAbertura.includes('data:image/svg+xml') && regraAbertura.includes('var(--color-bg)'));
+const regraLogo = /html\.abertura::after\s*{[^}]*data:image[^}]*}/.exec(projectCss)?.[0] ?? '';
+const regraFundo = /html\.abertura::before\s*{[^}]*}/.exec(projectCss)?.[0] ?? '';
+ok('a abertura mostra a logo (embutida no CSS) sobre um fundo com as cores do tema', regraLogo.includes('data:image/svg+xml') && regraFundo.includes('var(--color-bg)') && regraFundo.includes('var(--color-surface-alt)'));
+ok('a logo surge com fade e a tela se dissolve ao sair (sem sumir de uma vez)', regraLogo.includes('animation: abertura-logo') && /abertura--saindo::before[\s\S]*opacity: 0/.test(projectCss) && /html\.abertura::before,\s*html\.abertura::after\s*{[^}]*transition: opacity/.test(projectCss));
 ok('a página da coleção carrega o script da abertura, com o endereço versionado', /<script src="\/assets\/v-[a-f0-9]+\/js\/abertura\.js"><\/script>/.test(colecaoPagina));
 ok('a abertura só liga no app instalado e na primeira página aberta', aberturaJs.includes('display-mode: standalone') && aberturaJs.includes('sessionStorage'));
-ok('o script tem prazo para apagar sozinho (a logo nunca fica presa)', /setTimeout\(function \(\) \{[^}]*classList\.remove\('abertura'\)/.test(aberturaJs));
+ok('o script tem prazo para apagar sozinho (a logo nunca fica presa)', /setTimeout\(function \(\) \{[^}]*classList\.remove\('abertura'/.test(aberturaJs));
+ok('o script anota a hora da abertura, para a logo não piscar', aberturaJs.includes('data-abertura-desde'));
+
+console.log('\n--- abertura: esqueleto, entrada suave e imagens do iPhone ---');
+const apiJs = fs.readFileSync(new URL('../public/assets/js/api.js', import.meta.url), 'utf8');
+const colecaoJs = fs.readFileSync(new URL('../public/assets/js/colecao.js', import.meta.url), 'utf8');
+ok('a logo fica um tempo mínimo e depois se dissolve (fecharAbertura)', /ABERTURA_MINIMA_MS = \d+/.test(apiJs) && apiJs.includes("'abertura--saindo'"));
+ok('a abertura fecha assim que o login é conferido, mesmo com os dados ainda a caminho', /Login conferido[^\n]*\n\s*fecharAbertura\(\);/.test(apiJs));
+ok('a coleção nasce "carregando", com blocos no lugar do valor, do gráfico e das listas', /<main class="[^"]*\bcarregando\b/.test(colecaoPagina) && (colecaoPagina.match(/esqueleto--linha/g) || []).length >= 4 && colecaoPagina.includes('esqueleto--carta'));
+ok('chegados os dados, o esqueleto sai e o conteúdo entra suave (só na coleção)', colecaoJs.includes("replace('carregando', 'surgindo')") && /\.surgindo > \*\s*{[^}]*animation: entrada-suave/.test(projectCss) && !/\.conteudo[^{]*> \*\s*{[^}]*entrada-suave/.test(projectCss));
+ok('quem prefere menos movimento não recebe animação', /prefers-reduced-motion: reduce\)\s*{[^}]*html\.abertura::before[^}]*animation: none/.test(projectCss));
+
+const tamanhos = [...colecaoPagina.matchAll(/apple-touch-startup-image" href="\/assets\/(?:v-[a-f0-9]+\/)?img\/abertura\/(\d+x\d+)\.png"/g)].map((m) => m[1]);
+ok('a página aponta imagens de abertura para os tamanhos de iPhone', tamanhos.length >= 10 && tamanhos.includes('1170x2532'), String(tamanhos.length));
+let imagensOk = true;
+for (const tamanho of tamanhos) {
+  const arq = new URL(`../public/assets/img/abertura/${tamanho}.png`, import.meta.url);
+  if (!fs.existsSync(arq)) {
+    imagensOk = false;
+    continue;
+  }
+  const cab = fs.readFileSync(arq);
+  imagensOk &&= `${cab.readUInt32BE(16)}x${cab.readUInt32BE(20)}` === tamanho;
+}
+ok('cada imagem existe e tem exatamente o tamanho do nome', imagensOk);
+const semImagem = [];
+for (const pasta of fs.readdirSync(new URL('../public/', import.meta.url), { withFileTypes: true })) {
+  if (!pasta.isDirectory()) continue;
+  const arq = new URL(`../public/${pasta.name}/index.html`, import.meta.url);
+  if (!fs.existsSync(arq)) continue;
+  const html = fs.readFileSync(arq, 'utf8');
+  if (html.includes('apple-mobile-web-app-title') && !html.includes('apple-touch-startup-image')) semImagem.push(pasta.name);
+}
+ok('toda página instalável tem as imagens de abertura (dá para instalar de qualquer uma)', semImagem.length === 0, semImagem.join(', '));
 
 servidor.close();
 db.close();

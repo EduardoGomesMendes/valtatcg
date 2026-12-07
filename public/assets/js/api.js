@@ -325,9 +325,19 @@ function adicionarItensDoMenuMovel(usuario) {
  * tem acesso, e o aviso de teste/assinatura para quem não é admin (o admin
  * não paga a própria assinatura — ver exigirAssinatura no servidor).
  */
-/** Apaga a tela de abertura (logo) do app. Sem efeito fora dela. */
+const ABERTURA_MINIMA_MS = 700; // tempo para a logo terminar de surgir; menos que isso vira um pisca
+const ABERTURA_SAIDA_MS = 400; // mesmo tempo da transição de opacidade no CSS
+
+/** Dissolve a tela de abertura (logo) do app, sem pressa de menos: a logo fica o mínimo para ser vista. Sem efeito fora dela. */
 export function fecharAbertura() {
-  document.documentElement.classList.remove('abertura');
+  const raiz = document.documentElement;
+  if (!raiz.classList.contains('abertura') || raiz.classList.contains('abertura--saindo')) return;
+  const desde = Number(raiz.getAttribute('data-abertura-desde')) || 0;
+  const espera = Math.max(0, ABERTURA_MINIMA_MS - (Date.now() - desde));
+  setTimeout(() => {
+    raiz.classList.add('abertura--saindo');
+    setTimeout(() => raiz.classList.remove('abertura', 'abertura--saindo'), ABERTURA_SAIDA_MS);
+  }, espera);
 }
 
 export async function prepararCabecalho() {
@@ -342,6 +352,8 @@ export async function prepararCabecalho() {
     fecharAbertura();
     return; // sessão inválida: o próximo api() da página já redireciona.
   }
+  // Login conferido: a logo se dissolve e a página aparece (com o esqueleto, se os dados ainda estiverem chegando).
+  fecharAbertura();
 
   carregarAvatarEm(
     document.getElementById('avatar-topo-imagem'),

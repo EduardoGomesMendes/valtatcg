@@ -16,5 +16,6 @@
   }
   var raiz = document.documentElement;
   raiz.classList.add('abertura');
-  setTimeout(function () { raiz.classList.remove('abertura'); }, 8000);
+  raiz.setAttribute('data-abertura-desde', String(Date.now())); // fecharAbertura() usa para a logo não piscar
+  setTimeout(function () { raiz.classList.remove('abertura', 'abertura--saindo'); }, 8000);
 })();

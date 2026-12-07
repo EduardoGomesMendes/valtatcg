@@ -353,6 +353,11 @@ async function carregar() {
   } catch (erro) {
     avisar($avisoLista, erro.message);
   } finally {
+    // Sem cartas (ou com erro) a caixa de "Mais valiosas" não fica vazia na tela.
+    if (!$listaValiosas.children.length) $valiosas.classList.add('hidden');
+    // Dados na tela: o esqueleto sai e o conteúdo entra com um fade curto. Só na primeira vez.
+    const $conteudo = document.getElementById('conteudo');
+    if ($conteudo.classList.contains('carregando')) $conteudo.classList.replace('carregando', 'surgindo');
     fecharAbertura();
   }
 }
