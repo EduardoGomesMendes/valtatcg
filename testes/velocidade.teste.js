@@ -88,6 +88,16 @@ for (const c of ['/..%2f..%2fpackage.json/', '/%2e%2e/%2e%2e/src/index.html', '/
 }
 ok('endereço mal escrito é recusado sem derrubar nada', (await cru('/%E0%A4%A/')).status === 400);
 
+console.log('\n--- abertura do app (logo no lugar da tela escura) ---');
+const projectCss = fs.readFileSync(new URL('../public/assets/css/project/project.css', import.meta.url), 'utf8');
+const aberturaJs = fs.readFileSync(new URL('../public/assets/js/abertura.js', import.meta.url), 'utf8');
+const colecaoPagina = await (await fetch(`${base}/colecao/`)).text();
+const regraAbertura = /html\.abertura::after\s*{[^}]*}/.exec(projectCss)?.[0] ?? '';
+ok('a abertura mostra a logo por cima da página, com a cor de fundo do tema', regraAbertura.includes('data:image/svg+xml') && regraAbertura.includes('var(--color-bg)'));
+ok('a página da coleção carrega o script da abertura, com o endereço versionado', /<script src="\/assets\/v-[a-f0-9]+\/js\/abertura\.js"><\/script>/.test(colecaoPagina));
+ok('a abertura só liga no app instalado e na primeira página aberta', aberturaJs.includes('display-mode: standalone') && aberturaJs.includes('sessionStorage'));
+ok('o script tem prazo para apagar sozinho (a logo nunca fica presa)', /setTimeout\(function \(\) \{[^}]*classList\.remove\('abertura'\)/.test(aberturaJs));
+
 servidor.close();
 db.close();
 try {

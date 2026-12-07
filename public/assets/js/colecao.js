@@ -1,4 +1,4 @@
-import { api, avisar, avisarComAssinatura, el, limpar, dolar, dataSimples, prepararCabecalho } from './api.js';
+import { api, avisar, avisarComAssinatura, el, limpar, dolar, dataSimples, prepararCabecalho, fecharAbertura } from './api.js';
 import { carregarCambio, cambioAtual, preco, formatarReais, elementoVariacao, notaDoCambio } from './moeda.js';
 import { PERIODOS, periodoDaChave, periodoInicial, recortar, variacaoDoPeriodo, maisValiosas, dataBr, hojeLocal, criarGrafico } from './grafico-colecao.js';
 import { VARIANTES, rotuloDaVariante, carregarEstados, campoSelect, campoEstado, campoComRotulo, campoPreco, campoData } from './opcoes-carta.js';
@@ -352,6 +352,8 @@ async function carregar() {
     }
   } catch (erro) {
     avisar($avisoLista, erro.message);
+  } finally {
+    fecharAbertura();
   }
 }
 

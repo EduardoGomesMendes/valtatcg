@@ -219,6 +219,23 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
+/*
+  Abertura do app: logo no meio da tela enquanto o login e a coleção carregam (ligada por js/abertura.js).
+  Fica por cima de tudo e some quando a página fica pronta.
+*/
+html.abertura::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background-color: var(--color-bg);
+  /* A logo vai dentro do CSS (cópia de img/logo-simbolo.svg): assim aparece junto com o fundo, sem esperar outra ida ao servidor. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' role='img' aria-label='ValtaTCG'%3E%3Crect x='29' y='10' width='38' height='76' rx='9' fill='%234ADE80' transform='rotate(-22 48 86)'/%3E%3Crect x='29' y='10' width='38' height='76' rx='9' fill='%23FFFFFF' stroke='%230B0F0D' stroke-width='3' transform='rotate(22 48 86)'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 96px 96px;
+}
+
 .topo {
   height: var(--altura-topo);
   position: sticky;

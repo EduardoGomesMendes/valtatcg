@@ -325,6 +325,11 @@ function adicionarItensDoMenuMovel(usuario) {
  * tem acesso, e o aviso de teste/assinatura para quem não é admin (o admin
  * não paga a própria assinatura — ver exigirAssinatura no servidor).
  */
+/** Apaga a tela de abertura (logo) do app. Sem efeito fora dela. */
+export function fecharAbertura() {
+  document.documentElement.classList.remove('abertura');
+}
+
 export async function prepararCabecalho() {
   inicializarMenuAvatar();
   // O menu de baixo não depende de nada do servidor: aparece junto com a página (sem sumir e voltar a cada troca).
@@ -334,6 +339,7 @@ export async function prepararCabecalho() {
   try {
     estado = await api('/estado');
   } catch {
+    fecharAbertura();
     return; // sessão inválida: o próximo api() da página já redireciona.
   }
 
