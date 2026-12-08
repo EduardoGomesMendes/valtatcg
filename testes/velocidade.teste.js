@@ -133,6 +133,30 @@ for (const pasta of fs.readdirSync(new URL('../public/', import.meta.url), { wit
 }
 ok('toda página instalável tem as imagens de abertura (dá para instalar de qualquer uma)', semImagem.length === 0, semImagem.join(', '));
 
+console.log('\n--- troca de página: barra fixa e transição ---');
+
+ok('as páginas se trocam com transição (@view-transition, declarada uma vez só) e quem pede menos movimento fica sem animação',
+  /@view-transition\s*\{\s*navigation:\s*auto;\s*\}/.test(projectCss) && (projectCss.match(/@view-transition\s*\{/g) ?? []).length === 1
+  && /prefers-reduced-motion:\s*reduce\)\s*\{\s*::view-transition-group\(\*\)/.test(projectCss));
+ok('topo e barra de baixo têm nome de transição próprio (ficam no lugar enquanto o miolo se dissolve)',
+  /\.topo\s*\{\s*view-transition-name:\s*topo;/.test(projectCss) && /\.barra--inferior\s*\{\s*view-transition-name:\s*barra-inferior;/.test(projectCss));
+const { ATALHOS } = await import('../public/assets/js/atalhos.js');
+const semBarra = [];
+const barraErrada = [];
+for (const pasta of fs.readdirSync(new URL('../public/', import.meta.url), { withFileTypes: true })) {
+  if (!pasta.isDirectory()) continue;
+  const arq = new URL(`../public/${pasta.name}/index.html`, import.meta.url);
+  if (!fs.existsSync(arq)) continue;
+  const html = fs.readFileSync(arq, 'utf8');
+  if (!html.includes('id="menu-perfil"')) continue; // página que também abre para visitante: a barra vem do JavaScript
+  if (!html.includes('id="barra-inferior"') || !/<body class="[^"]*\bcom-barra-inferior\b/.test(html)) semBarra.push(pasta.name);
+  else if (!ATALHOS.every((a) => html.includes(`href="${a.href}"`)) || (html.match(/class="barra--item/g) ?? []).length !== ATALHOS.length) barraErrada.push(pasta.name);
+}
+ok('toda página logada traz a barra de baixo no próprio HTML (não nasce só depois do JavaScript)', semBarra.length === 0, semBarra.join(', '));
+ok('a barra de cada página tem exatamente os atalhos de atalhos.js (rode scripts/gerar-barra.mjs se mudar)', barraErrada.length === 0, barraErrada.join(', '));
+ok('a página mostra como ativa a aba em que está', /href="\/fichario\/" aria-current="page"/.test(fs.readFileSync(new URL('../public/fichario/index.html', import.meta.url), 'utf8')));
+ok('o api.js lê os atalhos de atalhos.js (uma lista só)', /from '\.\/atalhos\.js'/.test(apiJs) && !/const ATALHOS = \[/.test(apiJs));
+
 servidor.close();
 db.close();
 try {

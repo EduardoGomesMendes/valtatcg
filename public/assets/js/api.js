@@ -6,6 +6,7 @@
 */
 
 import { icone } from './icones.js';
+import { ATALHOS } from './atalhos.js';
 import { atualizarBotoesDeInstalar } from './app-instalavel.js';
 
 const PUBLICAS = ['/entrar/'];
@@ -279,14 +280,7 @@ function inicializarMenuAvatar() {
   });
 }
 
-const ATALHOS = [
-  { href: '/colecao/', rotulo: 'Coleção', icone: 'colecao', rotas: ['/colecao/', '/carta/'] },
-  { href: '/fichario/', rotulo: 'Fichário', icone: 'fichario', rotas: ['/fichario/'] },
-  { href: '/buscar/', rotulo: 'Buscar', icone: 'buscar', rotas: ['/buscar/'] },
-  { href: '/lojas/', rotulo: 'Lojas', icone: 'lojas', rotas: ['/lojas/', '/minha-loja/'] },
-  { href: '/eventos/', rotulo: 'Eventos', icone: 'eventos', rotas: ['/eventos/', '/meus-eventos/'] },
-  { href: '/forum/', rotulo: 'Fórum', icone: 'forum', rotas: ['/forum/'] },
-];
+
 
 /** Barra de atalhos fixa embaixo da tela, como nos apps. Só aparece no celular: o CSS a esconde em telas maiores. */
 export function montarBarraInferior() {

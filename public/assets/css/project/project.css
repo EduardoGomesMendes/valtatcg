@@ -1101,3 +1101,17 @@ html.abertura.abertura--saindo::after { opacity: 0; }
 .janela--passos { padding-left: var(--space-5); margin: 0; line-height: var(--line-height-normal); }
 
 .sem--internet { text-align: center; padding-top: 18vh; }
+
+/*
+  Troca de página como num app: o topo e a barra de baixo ficam no lugar (cada um com seu nome de transição) e só o
+  miolo da página se dissolve para o da próxima. Usa a transição entre documentos ligada lá em cima (@view-transition); quem pede menos
+  movimento fica sem animação (regra de prefers-reduced-motion junto dela). A barra de baixo já vem no HTML (scripts/gerar-barra.mjs),
+  senão ela só nasceria depois do JavaScript e sumiria um instante a cada troca.
+*/
+.topo { view-transition-name: topo; }
+.barra--inferior { view-transition-name: barra-inferior; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+/* O que é "fixo" não anima de posição: só troca o conteúdo (o item ativo da barra, o destaque do menu do topo). */
+::view-transition-group(topo), ::view-transition-group(barra-inferior) { animation-duration: 0s; }
+::view-transition-old(topo), ::view-transition-new(topo),
+::view-transition-old(barra-inferior), ::view-transition-new(barra-inferior) { animation-duration: 120ms; }
