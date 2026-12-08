@@ -1,8 +1,10 @@
-import { api, avisar, avisarComAssinatura, frasePlanoGratis, el, limpar, dataSimples, prepararCabecalho } from './api.js';
-import { carregarCambio, preco, elementoVariacao } from './moeda.js';
+import { api, avisar, frasePlanoGratis, el, limpar, dataSimples, prepararCabecalho } from './api.js';
+import { carregarCambio, preco } from './moeda.js';
 import { icone } from './icones.js';
 import { interpretarBusca, ordenarPorNome, pontuarNome } from './leitura-carta.js';
-import { VARIANTES, rotuloDaVariante, carregarEstados, carregarFicharios, campoFichario, campoSelect, campoEstado, campoComRotulo, campoPreco, campoData } from './opcoes-carta.js';
+import { carregarFicharios, FICHARIOS } from './opcoes-carta.js';
+import { criarTile, esqueletosDeTile } from './tile.js';
+import { mostrarToast } from './toast.js';
 
 prepararCabecalho();
 
@@ -42,180 +44,93 @@ async function carregarPossuidas() {
   }
 }
 
-/** @param {(quantidade: number) => void} aoAdicionar chamado depois de a carta entrar na coleção */
-function formularioAdicionar(carta, aoAdicionar) {
-  const form = el('form', 'flex flex--col gap--2 mt--2', '');
-
-  const linhaQtdVariante = el('div', 'linha--campos', '');
-  const campoQtd = document.createElement('input');
-  campoQtd.className = 'campo campo--seguro';
-  campoQtd.type = 'number';
-  campoQtd.name = 'quantidade';
-  campoQtd.min = '1';
-  campoQtd.value = '1';
-  campoQtd.required = true;
-  campoQtd.setAttribute('aria-label', 'Quantidade');
-  linhaQtdVariante.append(campoComRotulo('Quantidade', campoQtd));
-  linhaQtdVariante.append(campoComRotulo('Variante', campoSelect('variante', VARIANTES, false), 'A versão que você tem muda o preço. Não sabe? Deixe "Não sei".'));
-  form.append(linhaQtdVariante);
-
-  form.append(campoEstado());
-
-  const campoGuardar = campoFichario();
-  if (campoGuardar) form.append(campoGuardar);
-
-  // O preço pago é o que torna o ganho/perda e o gráfico da coleção reais: por isso fica à vista, com rótulo e explicação.
-  const linhaPrecoData = el('div', 'linha--campos', '');
-  linhaPrecoData.append(campoComRotulo('Preço pago por carta (R$)', campoPreco()));
-  linhaPrecoData.append(campoComRotulo('Data da compra', campoData()));
-  form.append(linhaPrecoData);
-  form.append(el('span', 'text--xs text--muted', 'Opcional, mas é com o preço e a data que calculamos o seu ganho ou perda e a evolução da coleção. Você pode preencher depois, na sua coleção.'));
-
-  const avisoForm = el('p', 'hidden text--xs', '');
-  form.append(avisoForm);
-
-  const botao = el('button', 'botao botao--primario botao--pequeno w--full', 'Confirmar');
-  botao.type = 'submit';
-
-  // Plano grátis: diz quanto ainda pode cadastrar hoje, limita a quantidade a isso e, esgotada a cota, oferece a assinatura.
-  if (cotaDoDia) {
-    campoQtd.max = String(Math.max(1, cotaDoDia.restantesHoje));
-    const nota = el('p', 'faixa text--xs', '');
-    nota.append(frasePlanoGratis(cotaDoDia));
-    if (cotaDoDia.restantesHoje === 0) {
-      botao.disabled = true;
-      const link = el('a', 'weight--semibold', ' Assinar sem limite');
-      link.href = '/assinatura/';
-      nota.append(link);
-    }
-    form.append(nota);
+/** Atualiza a linha do plano grátis (quantas cartas ainda cabem hoje); quem assina não vê nada. */
+const $notaCota = document.getElementById('nota-cota');
+function desenharCota() {
+  if (!cotaDoDia) {
+    $notaCota.classList.add('hidden');
+    return;
   }
-  form.append(botao);
-
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    botao.disabled = true;
-    botao.textContent = 'Adicionando…';
-    const dados = Object.fromEntries(new FormData(form).entries());
-    const quantidade = Number(dados.quantidade);
-    try {
-      await api('/colecao', {
-        method: 'POST',
-        body: JSON.stringify({
-          cartaId: carta.id,
-          quantidade,
-          variante: dados.variante || null,
-          condicao: dados.condicao || null,
-          precoPagoBrl: dados.precoPagoBrl ? Number(dados.precoPagoBrl) : null,
-          adquiridoEm: dados.adquiridoEm || null,
-          ...(dados.ficharioId ? { ficharioId: Number(dados.ficharioId) } : {}),
-        }),
-      });
-      if (cotaDoDia) {
-        cotaDoDia.usadasHoje += quantidade;
-        cotaDoDia.restantesHoje = Math.max(0, cotaDoDia.restantesHoje - quantidade);
-      }
-      aoAdicionar(quantidade);
-    } catch (erro) {
-      avisarComAssinatura(avisoForm, erro);
-      if (erro.status === 429 && erro.corpo?.cota) cotaDoDia = erro.corpo.cota;
-      botao.disabled = false;
-      botao.textContent = 'Confirmar';
-    }
-  });
-
-  return form;
+  limpar($notaCota);
+  $notaCota.append(frasePlanoGratis(cotaDoDia));
+  if (cotaDoDia.restantesHoje === 0) {
+    const link = el('a', 'weight--semibold', ' Assinar sem limite');
+    link.href = '/assinatura/';
+    $notaCota.append(link);
+  }
+  $notaCota.classList.remove('hidden');
 }
 
-/** O preço padrão vem calculado do servidor (a versão comum): é o mesmo da coleção. */
+/**
+ * O "+" da busca: um toque e a carta entra no fichário geral principal (ou soma mais uma, se já está lá). Versão, estado,
+ * preço pago e data a pessoa informa depois, no fichário — aqui o que importa é registrar rápido.
+ */
+async function adicionarRapido(carta, tile, botao) {
+  if (botao.disabled) return;
+  botao.disabled = true;
+  try {
+    const { item } = await api('/colecao', { method: 'POST', body: JSON.stringify({ cartaId: carta.id, quantidade: 1, somar: true }) });
+    possuidas.set(carta.id, (possuidas.get(carta.id) ?? 0) + 1);
+    tile.definirSelo(`×${possuidas.get(carta.id)}`);
+    if (cotaDoDia) {
+      cotaDoDia.usadasHoje += 1;
+      cotaDoDia.restantesHoje = Math.max(0, cotaDoDia.restantesHoje - 1);
+      desenharCota();
+    }
+    botao.replaceChildren(icone('ok', 22));
+    botao.classList.add('tile--acao--feito');
+    const fichario = FICHARIOS.gerais.find((g) => g.id === item.fichario_id);
+    mostrarToast(`${carta.name} foi para ${fichario ? `"${fichario.nome}"` : 'o seu fichário'}`, { rotulo: 'Abrir', href: `/fichario/?meu=${encodeURIComponent(item.fichario_id)}` });
+    setTimeout(() => {
+      botao.replaceChildren(icone('mais', 22));
+      botao.classList.remove('tile--acao--feito');
+      botao.disabled = false;
+    }, 900);
+  } catch (erro) {
+    if (erro.status === 429 && erro.corpo?.cota) {
+      cotaDoDia = erro.corpo.cota;
+      desenharCota();
+    }
+    mostrarToast(erro.message, erro.status === 429 || erro.corpo?.soAssinante ? { rotulo: 'Assinar', href: '/assinatura/' } : null);
+    botao.disabled = false;
+  }
+}
+
+/** O preço padrão vem calculado do servidor (a versão comum): é o mesmo do fichário. */
 function precoDeExibicao(carta) {
   return carta.valtatcg?.padrao ?? null;
 }
 
-/** "Holofoil R$ 40,00 · Reverse Holofoil R$ 1.574,99": as outras versões, para o preço padrão não parecer errado. */
-function linhaDasVariantes(carta) {
-  const variantes = Object.entries(carta.valtatcg?.variantes ?? {});
-  if (variantes.length < 2) return null;
-  return variantes.map(([nome, valor]) => `${rotuloDaVariante(nome)} ${preco(valor)}`).join(' · ');
-}
-
 function cartaoResultado(carta, variacao) {
-  const cartao = el('article', 'cartao carta--item p--3 flex flex--col gap--2', '');
-
-  const img = document.createElement('img');
-  img.src = carta.images?.small ?? '';
-  img.alt = carta.name;
-  img.className = 'imagem--carta';
-  img.loading = 'lazy';
-  cartao.append(img);
-
-  const link = document.createElement('a');
-  link.href = `/carta/?id=${encodeURIComponent(carta.id)}`;
-  link.className = 'carta--nome text--sm weight--semibold';
-  link.textContent = carta.name;
-  cartao.append(link);
-
-  cartao.append(el('span', 'carta--meta text--xs text--muted', carta.set?.name ?? ''));
-  cartao.append(el('span', 'text--xs text--muted', `${carta.rarity ? `${carta.rarity} · ` : ''}#${carta.number ?? '?'}`));
-
-  cartao.append(el('span', 'text--md weight--semibold', preco(precoDeExibicao(carta))));
-  const outras = linhaDasVariantes(carta);
-  if (outras) {
-    const linhaVariantes = el('span', 'text--xs text--muted', outras);
-    linhaVariantes.title = 'O preço grande é o da versão comum. Ao adicionar, marque a versão que você tem para valorizar certo.';
-    cartao.append(linhaVariantes);
-  }
-  if (carta.valtatcg?.data) cartao.append(el('span', 'text--xs text--muted', `Preço de ${dataSimples(carta.valtatcg.data)}`));
-  cartao.append(elementoVariacao(variacao));
-
-  const rotuloQtd = () => `Qtd: ${possuidas.get(carta.id) ?? 0}`;
-  const rodape = el('div', 'carta--rodape flex items--center justify--content--between', '');
-  const qtd = el('span', 'text--xs text--muted', rotuloQtd());
-  const botao = el('button', 'botao--redondo', '');
-  botao.type = 'button';
-  botao.setAttribute('aria-label', 'Adicionar à coleção');
-  botao.append(icone('mais', 22));
-  rodape.append(qtd, botao);
-  cartao.append(rodape);
-
-  let form = null;
-  const fechar = () => {
-    form?.remove();
-    form = null;
-    cartao.classList.remove('carta--item--aberta');
-    botao.replaceChildren(icone('mais', 22));
-    botao.setAttribute('aria-label', 'Adicionar à coleção');
-  };
-
-  botao.addEventListener('click', () => {
-    if (form) {
-      fechar();
-      return;
-    }
-    form = formularioAdicionar(carta, (quantidade) => {
-      possuidas.set(carta.id, (possuidas.get(carta.id) ?? 0) + quantidade);
-      qtd.textContent = rotuloQtd();
-      fechar();
-      avisar($aviso, `${carta.name} foi adicionada à sua coleção.`, 'sucesso');
-    });
-    cartao.append(form);
-    cartao.classList.add('carta--item--aberta');
-    botao.replaceChildren(icone('fechar', 22));
-    botao.setAttribute('aria-label', 'Cancelar');
+  const quantidade = possuidas.get(carta.id) ?? 0;
+  const tile = criarTile({
+    imagem: carta.images?.small ?? '',
+    nome: carta.name,
+    meta: [carta.set?.name, `#${carta.number ?? '?'}`].filter(Boolean).join(' · '),
+    preco: preco(precoDeExibicao(carta)),
+    variacao: variacao ? { percentual: variacao.percentual, desde: dataSimples(variacao.desde) } : null,
+    selo: quantidade ? `×${quantidade}` : null,
+    href: `/carta/?id=${encodeURIComponent(carta.id)}`,
+    acao: { rotulo: `Adicionar ${carta.name} ao fichário`, aoClicar: (botao) => adicionarRapido(carta, tile, botao) },
   });
-
-  return cartao;
+  tile.raiz.classList.add('tile--entra');
+  return tile.raiz;
 }
 
 // No celular o foco automático abre o teclado e esconde os resultados: só foca onde há mouse.
 if (window.matchMedia('(hover: hover)').matches) $form.nome.focus();
 
-const prontos = Promise.all([carregarCambio(), carregarPossuidas(), carregarCota(), carregarEstados(), carregarFicharios()]);
+const prontos = Promise.all([carregarCambio(), carregarPossuidas(), carregarCota().then(desenharCota), carregarFicharios()]);
 
-/** Consulta a busca do servidor (por nome, ou por número impresso quando vem da foto). */
-async function consultar(parametros) {
-  const [{ cartas, variacoes, total, pagina }] = await Promise.all([api(`/cartas/buscar?${parametros}`), prontos]);
-  return { cartas, variacoes, total, pagina };
+/** Consulta a busca do servidor (por nome, ou por número impresso quando vem da foto). Repetir a mesma busca (apagar uma letra e digitar de novo) não vai ao servidor. */
+const respostasDaBusca = new Map();
+async function consultar(parametros, sinal) {
+  if (respostasDaBusca.has(parametros)) return respostasDaBusca.get(parametros);
+  const [{ cartas, variacoes, total, pagina }] = await Promise.all([api(`/cartas/buscar?${parametros}`, { signal: sinal }), prontos]);
+  const resposta = { cartas, variacoes, total, pagina };
+  if (respostasDaBusca.size > 40) respostasDaBusca.delete(respostasDaBusca.keys().next().value);
+  respostasDaBusca.set(parametros, resposta);
+  return resposta;
 }
 
 /** A busca por nome em andamento, para o "Ver mais" pedir a próxima página dela. */
@@ -254,22 +169,46 @@ $btnMais.addEventListener('click', async () => {
   }
 });
 
-$form.addEventListener('submit', async (ev) => {
-  ev.preventDefault();
+/** A busca em andamento: uma nova cancela a anterior (a resposta velha nunca sobrescreve a nova). */
+let controle = null;
+let buscaAtual = 0;
+
+function cancelarBuscaEmAndamento() {
+  controle?.abort();
+  controle = null;
+  buscaAtual += 1;
+  $resultados.classList.remove('resultados--carregando');
+}
+
+async function buscar(texto) {
+  controle?.abort();
+  controle = new AbortController();
+  const sinal = controle.signal;
+  const minha = ++buscaAtual;
   avisar($aviso, null);
-  const texto = String(new FormData($form).get('nome') ?? '').trim();
-  limpar($resultados);
+
+  // Com resultados na tela, eles só esmaecem enquanto a nova busca responde (nada pisca); sem eles, entram os esqueletos.
+  const temResultados = $resultados.children.length > 0 && !$resultados.querySelector('.tile--esqueleto');
+  if (temResultados) {
+    $resultados.classList.add('resultados--carregando');
+  } else {
+    limpar($resultados);
+    esqueletosDeTile(6).forEach((e) => $resultados.append(e));
+  }
   buscaPorNome = null;
   atualizarVerMais();
+
   try {
     // O campo aceita nome, número ("25", "025/165", "SWSH123") ou os dois ("pikachu 25").
     const { nome, numero, total } = interpretarBusca(texto);
     let achadas = numero
-      ? await consultar(`numero=${encodeURIComponent(numero)}&total=${encodeURIComponent(total)}&nome=${encodeURIComponent(nome)}`)
-      : await consultar(`nome=${encodeURIComponent(texto)}`);
+      ? await consultar(`numero=${encodeURIComponent(numero)}&total=${encodeURIComponent(total)}&nome=${encodeURIComponent(nome)}`, sinal)
+      : await consultar(`nome=${encodeURIComponent(texto)}`, sinal);
     // Texto que parecia número mas era nome (ex.: "Pokémon 151"): tenta de novo como nome.
-    if (numero && !achadas.cartas.length) achadas = await consultar(`nome=${encodeURIComponent(texto)}`);
+    if (numero && !achadas.cartas.length) achadas = await consultar(`nome=${encodeURIComponent(texto)}`, sinal);
+    if (minha !== buscaAtual) return;
     if (!achadas.cartas.length) {
+      limpar($resultados);
       avisar($aviso, 'Carta não encontrada. Os nomes das cartas estão em inglês (ex.: "Charizard"); você também pode buscar pelo número, como "25/165".', 'info');
       return;
     }
@@ -281,8 +220,28 @@ $form.addEventListener('submit', async (ev) => {
       avisar($aviso, `Cartas de número ${numero} de várias coleções. Acrescente o nome (ex.: "pikachu ${numero}") ou o total ("${numero}/165") para filtrar.`, 'info');
     }
   } catch (erro) {
+    if (erro.name === 'AbortError' || minha !== buscaAtual) return; // trocada por uma busca mais nova
+    limpar($resultados);
     avisar($aviso, erro.message);
+  } finally {
+    if (minha === buscaAtual) $resultados.classList.remove('resultados--carregando');
   }
+}
+
+$form.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  clearTimeout(temporizadorDigitando);
+  const texto = String(new FormData($form).get('nome') ?? '').trim();
+  if (texto) buscar(texto);
+});
+
+// Busca enquanto a pessoa digita: espera ela parar um instante (e ter ao menos 3 letras) para não gastar a fonte a cada tecla.
+let temporizadorDigitando = null;
+$form.nome.addEventListener('input', () => {
+  clearTimeout(temporizadorDigitando);
+  const texto = $form.nome.value.trim();
+  if (texto.length < 3) return;
+  temporizadorDigitando = setTimeout(() => buscar(texto), 600);
 });
 
 /* ------------------------------------------------------------------ */
@@ -337,6 +296,8 @@ $entradaFoto.addEventListener('change', async () => {
 
 /** @param {File | HTMLCanvasElement} origem foto escolhida na galeria ou carta recortada pela câmera */
 async function lerEBuscar(origem) {
+  cancelarBuscaEmAndamento();
+  clearTimeout(temporizadorDigitando);
   limpar($resultados);
   buscaPorNome = null;
   atualizarVerMais();

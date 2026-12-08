@@ -18,6 +18,26 @@ export function criarDePokemon(usuarioId, { nome, pokedex }) {
   return obter(Number(r.lastInsertRowid), usuarioId);
 }
 
+/** Nome do fichário geral que toda conta ganha sozinha: é para onde vai toda carta que a pessoa não separa em outro. */
+export const NOME_DO_PRINCIPAL = 'Minha coleção';
+
+/** O fichário geral principal: o mais antigo dos gerais da pessoa. Não pode ser apagado; é o destino padrão das cartas. */
+export function obterPrincipal(usuarioId) {
+  return db.prepare("SELECT * FROM fichario_pessoal WHERE usuario_id = ? AND tipo = 'geral' ORDER BY id LIMIT 1").get(Number(usuarioId)) ?? null;
+}
+
+/**
+ * Garante que a conta tem o fichário principal e que toda carta dela está em algum fichário geral (as de antes desta regra
+ * ficavam soltas, com fichario_id nulo, e passam para o principal). Barato e seguro de chamar a cada pedido: só escreve
+ * quando falta algo, e tudo é síncrono (nenhum outro pedido entra no meio, então não nascem dois principais).
+ */
+export function garantirPrincipal(usuarioId) {
+  let principal = obterPrincipal(usuarioId);
+  if (!principal) principal = criarGeral(usuarioId, { nome: NOME_DO_PRINCIPAL });
+  db.prepare('UPDATE colecao_item SET fichario_id = ? WHERE usuario_id = ? AND fichario_id IS NULL').run(principal.id, Number(usuarioId));
+  return principal;
+}
+
 export function criarGeral(usuarioId, { nome }) {
   const r = db.prepare("INSERT INTO fichario_pessoal (usuario_id, nome, tipo) VALUES (?, ?, 'geral')").run(Number(usuarioId), nome);
   return obter(Number(r.lastInsertRowid), usuarioId);
@@ -39,9 +59,10 @@ export function obter(id, usuarioId) {
 }
 
 export function apagar(id, usuarioId) {
-  // Os itens voltam a ser só da coleção (a chave estrangeira também faria isso, mas aqui não depende dela).
+  // As cartas que estavam nele voltam para o principal (nunca ficam sem fichário). Quem chama não apaga o próprio principal.
   return emTransacao(() => {
-    db.prepare('UPDATE colecao_item SET fichario_id = NULL WHERE fichario_id = ? AND usuario_id = ?').run(Number(id), Number(usuarioId));
+    const principal = obterPrincipal(usuarioId);
+    db.prepare('UPDATE colecao_item SET fichario_id = ? WHERE fichario_id = ? AND usuario_id = ?').run(principal?.id ?? null, Number(id), Number(usuarioId));
     return db.prepare('DELETE FROM fichario_pessoal WHERE id = ? AND usuario_id = ?').run(Number(id), Number(usuarioId)).changes > 0;
   });
 }

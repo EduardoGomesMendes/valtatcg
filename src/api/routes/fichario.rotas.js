@@ -62,6 +62,17 @@ function valoresDoQueTem(usuarioId, itens) {
   return valores;
 }
 
+/** O valor (US$) de cada carta SÓ do que está num fichário geral (a mesma carta em outro fichário não entra na conta). */
+function valoresDoFichario(usuarioId, ficharioId) {
+  const valores = {};
+  for (const item of colecaoRepo.listar(usuarioId)) {
+    if (item.fichario_id !== ficharioId) continue;
+    const unitario = item.preco_estimado_usd ?? item.preco_mercado_usd;
+    if (unitario !== null && unitario !== undefined) valores[item.carta_id] = (valores[item.carta_id] ?? 0) + unitario * item.quantidade;
+  }
+  return valores;
+}
+
 const idNumerico = (valor) => /^\d{1,12}$/.test(String(valor));
 
 /** Nome do fichário: texto de 1 a 60 caracteres, ou null se não veio, ou false se veio mas não serve. */
@@ -136,9 +147,33 @@ export function rotasFichario() {
     res.json({ pokemon: buscarEspecies(texto) });
   });
 
-  /** Os fichários da pessoa, e se ela pode criar novos (assinante ou administrador). */
+  /**
+   * Os fichários da pessoa, e se ela pode criar novos (assinante ou administrador). Os gerais vêm com o valor, as unidades e
+   * as capas (até 3 cartas de maior valor), para a tela desenhá-los como pastas sem uma segunda ida ao servidor.
+   */
   rotas.get('/fichario/pessoais', (req, res) => {
-    res.json({ fichariosPessoais: pessoais.listarComProgresso(req.usuario.id), podeCriar: podeCriarPessoais(req) });
+    const principal = pessoais.garantirPrincipal(req.usuario.id);
+    const resumos = new Map();
+    for (const item of colecaoRepo.listar(req.usuario.id)) {
+      const r = resumos.get(item.fichario_id) ?? { valorUsd: 0, unidades: 0, cartas: [] };
+      const unitario = item.preco_estimado_usd ?? item.preco_mercado_usd ?? 0;
+      r.valorUsd += unitario * item.quantidade;
+      r.unidades += item.quantidade;
+      r.cartas.push({ imagem: item.imagem_pequena, valor: unitario });
+      resumos.set(item.fichario_id, r);
+    }
+    const lista = pessoais.listarComProgresso(req.usuario.id).map((f) => {
+      if (f.tipo !== 'geral') return f;
+      const r = resumos.get(f.id);
+      return {
+        ...f,
+        principal: f.id === principal.id,
+        valorUsd: r?.valorUsd ?? 0,
+        unidades: r?.unidades ?? 0,
+        capas: (r?.cartas ?? []).filter((c) => c.imagem).sort((a, b) => b.valor - a.valor).slice(0, 3).map((c) => c.imagem),
+      };
+    });
+    res.json({ fichariosPessoais: lista, podeCriar: podeCriarPessoais(req), principalId: principal.id });
   });
 
   /**
@@ -149,8 +184,13 @@ export function rotasFichario() {
    * Sem "tipo", vale pokemon (como era antes).
    */
   rotas.post('/fichario/pessoais', async (req, res) => {
-    if (!podeCriarPessoais(req)) return res.status(403).json(RECUSA_SO_ASSINANTE);
     const tipo = req.body?.tipo ?? 'pokemon';
+    if (!podeCriarPessoais(req)) {
+      // Plano grátis: um fichário geral (o principal, que toda conta já tem) e nenhum de Pokémon ou de coleção.
+      return res.status(403).json(tipo === 'geral'
+        ? { erro: 'O plano grátis tem um fichário geral. Assine para criar quantos quiser.', soAssinante: true }
+        : RECUSA_SO_ASSINANTE);
+    }
     if (!['geral', 'pokemon', 'set'].includes(tipo)) return res.status(400).json({ erro: 'tipo de fichário inválido' });
     const nomeInformado = nomeValido(req.body?.nome);
     if (nomeInformado === false) return res.status(400).json({ erro: 'o nome pode ter até 60 letras' });
@@ -202,13 +242,14 @@ export function rotasFichario() {
     if (!f) return res.status(404).json({ erro: 'fichário não encontrado' });
 
     if (f.tipo === 'geral') {
+      pessoais.garantirPrincipal(req.usuario.id); // as cartas soltas de antes passam para o principal antes de somar
       // Livre: só as cartas que a pessoa guardou aqui, todas "tenho"; o app não calcula o que falta.
       const itens = pessoais.itensDoFichario(req.usuario.id, f.id);
       const cartas = pessoais.cartasDoFichario(req.usuario.id, f.id)
         .sort((a, b) => String(a.set_nome).localeCompare(String(b.set_nome)) || compararNumeros(a.numero, b.numero));
       const colecao = { id: String(f.id), nome: f.nome, serie: 'Fichário geral', total_impresso: 0, lancamento: null, logo: null, simbolo: null };
       return res.json({
-        ...montarFichario({ colecao, cartas, itens, valores: valoresDoQueTem(req.usuario.id, itens), ordenar: false }),
+        ...montarFichario({ colecao, cartas, itens, valores: valoresDoFichario(req.usuario.id, f.id), ordenar: false }),
         pessoal: { id: f.id, tipo: f.tipo },
       });
     }
@@ -247,7 +288,9 @@ export function rotasFichario() {
   });
 
   rotas.patch('/fichario/pessoais/:id', (req, res) => {
-    if (!podeCriarPessoais(req)) return res.status(403).json(RECUSA_SO_ASSINANTE);
+    // Renomear o principal é de todo mundo (é o único fichário de quem está no plano grátis); os outros, de assinante.
+    const ehPrincipal = idNumerico(req.params.id) && pessoais.obterPrincipal(req.usuario.id)?.id === Number(req.params.id);
+    if (!ehPrincipal && !podeCriarPessoais(req)) return res.status(403).json(RECUSA_SO_ASSINANTE);
     const nome = nomeValido(req.body?.nome);
     if (!nome) return res.status(400).json({ erro: 'dê um nome de até 60 letras' });
     if (!idNumerico(req.params.id) || !pessoais.renomear(req.params.id, req.usuario.id, nome)) {
@@ -256,9 +299,12 @@ export function rotasFichario() {
     res.json({ ok: true });
   });
 
-  /** Apagar o fichário não apaga nenhuma carta da coleção: ele é só um jeito de olhar para elas. */
+  /** Apagar o fichário não apaga nenhuma carta: as que estavam num geral voltam para o principal. */
   rotas.delete('/fichario/pessoais/:id', (req, res) => {
     if (!podeCriarPessoais(req)) return res.status(403).json(RECUSA_SO_ASSINANTE);
+    if (idNumerico(req.params.id) && pessoais.obterPrincipal(req.usuario.id)?.id === Number(req.params.id)) {
+      return res.status(400).json({ erro: 'O fichário principal não pode ser apagado: é para onde vão as suas cartas. Você pode renomeá-lo.' });
+    }
     if (!idNumerico(req.params.id) || !pessoais.apagar(req.params.id, req.usuario.id)) {
       return res.status(404).json({ erro: 'fichário não encontrado' });
     }

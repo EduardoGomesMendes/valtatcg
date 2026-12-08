@@ -177,18 +177,37 @@ quantas faltam, o custo para completar e o valor do que a pessoa tem.
 - **`set`** — uma coleção oficial entre os "Meus fichários" (`set_id`; `{ tipo:'set', setId }`, nome = o da coleção). Botão
   "Adicionar aos meus fichários" na tela da coleção. Uma por coleção: pedir de novo devolve a existente (`jaExistia`).
   Mostra o mesmo "tenho/falta" da coleção. A aba "Coleções" continua com TODAS as coleções, para qualquer um.
-- **`geral`** — LIVRE: o app não calcula o que falta e não tem total (`total: null` na lista). A pessoa cria vários e dá o
-  nome (`{ tipo:'geral', nome }`, nome obrigatório). Só guarda o que a pessoa colocou nele.
-- **Guardar uma carta num geral:** `colecao_item.fichario_id` (nulo = só na coleção; FK `ON DELETE SET NULL`, e `apagar`
-  também solta os itens à mão). O item continua sendo da coleção, com cota e valor de sempre; o fichário só separa.
-  `POST /colecao` e `PATCH /colecao/:id` aceitam `ficharioId` (número, `null` = tirar, ausente = não mexe) e só aceitam
-  fichário GERAL da própria conta (400 senão). Escolher um fichário é de assinante (403 `soAssinante`); tirar é livre, e
-  manter o que já estava lá também (quem cancelou não perde a edição das cartas). Os de Pokémon/coleção não recebem cartas à
-  mão: eles se montam sozinhos. O campo "Guardar no fichário" (`opcoes-carta.js`: `carregarFicharios`/`campoFichario`) está
-  na busca e na edição da coleção; some para quem não pode, e sem nenhum geral mostra o caminho para criar o primeiro.
+- **`geral`** — LIVRE: o app não calcula o que falta e não tem total (`total: null` na lista). Só guarda o que a pessoa
+  colocou nele. Ver "Fichário principal" abaixo (regra que substituiu a antiga de `fichario_id` nulo).
+- **Guardar uma carta num geral:** `colecao_item.fichario_id`. O item continua sendo da coleção, com cota e valor de sempre;
+  o fichário só separa. `POST /colecao` e `PATCH /colecao/:id` aceitam `ficharioId` e só aceitam fichário GERAL da própria
+  conta (400 senão). Os de Pokémon/coleção não recebem cartas à mão: eles se montam sozinhos.
 - A regra de quem pode vive em `src/fichario/acesso.js` (`podeCriarPessoais`), compartilhada pela coleção e pelo fichário.
 - Tipos novos (que o usuário prometeu para depois) entram como novo valor de `tipo` + a conta em `listarComProgresso` e na
   rota `GET /fichario/pessoais/:id`; a tela já ramifica por `dados.pessoal.tipo`.
+
+### Fichário principal, plano grátis e "+" rápido (2026-12-07)
+
+- **Toda carta mora num fichário geral.** A página inicial (Coleção) NÃO lista mais cartas: mostra só as pastas dos gerais
+  (`#lista-pastas`). `garantirPrincipal(usuarioId)` (`pessoais.repo.js`) cria sob demanda o **principal** (= o geral mais
+  antigo, nome "Minha coleção") e leva para ele os itens com `fichario_id` nulo. É chamado em `GET /fichario/pessoais`,
+  `POST/PATCH /colecao` e na tela do geral. Sem `ficharioId`, a carta vai para o principal; `ficharioId: null` no PATCH
+  também. Apagar um fichário passa as cartas dele para o principal; o principal não se apaga (400), mas qualquer um renomeia.
+- **Plano grátis = um fichário geral (o principal) e nenhum de coleção/Pokémon.** Criar outro geral, de coleção ou de
+  Pokémon dá 403 `soAssinante` (`podeCriarPessoais`). O grátis continua navegando pela aba "Coleções" (todas) e marcando
+  "Tenho", com a cota de 1 carta por dia. O campo "Fichário" só aparece para assinante com 2 ou mais gerais.
+- **"+" na busca** (`buscar.js`): um toque guarda a carta no principal (`POST /colecao` com `somar: true`: se já está lá,
+  soma 1 na quantidade). Sem formulário; as especificações (estado, idioma, preço) a pessoa edita depois no fichário
+  (`folha-carta.js` + `formulario-item.js`).
+- **A aba Fichário abre em "Meus fichários"** (gerais primeiro, depois os de Pokémon/coleção em `#secao-outros`); a de
+  "Coleções" vem depois.
+- **Fluidez:** `apiRapida` (`api.js`) mostra na hora a última resposta guardada em `sessionStorage` (prefixo `rapido:`) e
+  corrige com a da rede; é limpa em `/sair` e em 401 (`limparRespostasGuardadas`). `ligarPrecarga` busca a página no
+  `pointerdown`/`mouseover` do link. A busca digita-e-acha (espera + AbortController + esqueletos + cache de buscas).
+- **Cartão único** `tile.js` (`criarTile`), usado na busca e no fichário em `grade--tiles`; `capa-fichario.js` (pasta),
+  `folha-carta.js` (`<dialog>`), `toast.js`. Só `textContent`, nunca innerHTML. CSS respeita `prefers-reduced-motion`.
+- **O ranking "Cartas que mais valorizaram" está FORA da Coleção** a pedido do dono (rota, `valorizacao.js` e a tarefa
+  diária do histórico continuam). Para voltar: recolocar `<section id="valorizacao">` + o script (commit `3eae222`).
 
 
 ## Lacrados (registro de produtos fechados)

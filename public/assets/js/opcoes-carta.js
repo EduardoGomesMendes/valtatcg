@@ -122,38 +122,30 @@ export function campoData(valorInicial = null) {
 
 /* ---- Fichário onde guardar a carta ---- */
 
-/** { gerais: {id, nome}[], podeCriar }; preenchida por carregarFicharios(). */
-export let FICHARIOS = { gerais: [], podeCriar: false };
+/** { gerais: {id, nome}[], podeCriar, principalId }; preenchida por carregarFicharios(). O principal vem primeiro. */
+export let FICHARIOS = { gerais: [], podeCriar: false, principalId: null };
 
-/** Os fichários gerais da pessoa (para "Guardar em") e se ela pode usá-los (assinante). Sem a lista, o campo some e a carta vai só para a coleção. */
+/** Os fichários gerais da pessoa (para "Guardar no fichário") e se ela pode usá-los (assinante). Sem a lista, o campo some e a carta fica onde está. */
 export async function carregarFicharios() {
   try {
     const r = await api('/fichario/pessoais');
-    FICHARIOS = { gerais: r.fichariosPessoais.filter((f) => f.tipo === 'geral').map((f) => ({ id: f.id, nome: f.nome })), podeCriar: r.podeCriar };
+    const gerais = r.fichariosPessoais.filter((f) => f.tipo === 'geral').map((f) => ({ id: f.id, nome: f.nome }));
+    gerais.sort((a, b) => (b.id === r.principalId) - (a.id === r.principalId));
+    FICHARIOS = { gerais, podeCriar: r.podeCriar, principalId: r.principalId };
   } catch {
-    FICHARIOS = { gerais: [], podeCriar: false };
+    FICHARIOS = { gerais: [], podeCriar: false, principalId: null };
   }
   return FICHARIOS;
 }
 
 /**
- * Campo "Guardar em": a carta sempre entra na coleção; aqui a pessoa escolhe também em qual fichário geral ela fica.
- * Só aparece para quem pode usar fichários e tem algum criado (null = sem campo; quem ainda não tem nenhum recebe o caminho
- * para criar o primeiro). Quem cancelou a assinatura ainda vê o fichário onde a carta já estava, só para olhar.
+ * Campo "Fichário": em qual fichário geral a carta fica. Só existe para quem tem mais de um e pode escolher (assinante):
+ * com um só, não há o que escolher. Sem escolha explícita a carta vai para o principal.
  */
 export function campoFichario(valorInicial = null) {
-  if (!FICHARIOS.podeCriar) return null;
-  if (!FICHARIOS.gerais.length) {
-    const dica = document.createElement('span');
-    dica.className = 'text--xs text--muted';
-    dica.append('Quer separar suas cartas em pastas? ');
-    const link = document.createElement('a');
-    link.href = '/fichario/?aba=meus';
-    link.textContent = 'Crie um fichário geral.';
-    dica.append(link);
-    return dica;
-  }
-  const select = campoSelect('ficharioId', FICHARIOS.gerais.map((f) => [String(f.id), f.nome]), true, 'Nenhum (só na coleção)');
-  select.value = valorInicial !== null && FICHARIOS.gerais.some((f) => f.id === Number(valorInicial)) ? String(valorInicial) : '';
-  return campoComRotulo('Guardar no fichário', select, 'Opcional. A carta continua na sua coleção; o fichário só ajuda a separá-la.');
+  if (!FICHARIOS.podeCriar || FICHARIOS.gerais.length < 2) return null;
+  const select = campoSelect('ficharioId', FICHARIOS.gerais.map((f) => [String(f.id), f.nome]), false);
+  const inicial = FICHARIOS.gerais.some((f) => f.id === Number(valorInicial)) ? Number(valorInicial) : FICHARIOS.principalId;
+  select.value = String(inicial);
+  return campoComRotulo('Fichário', select, 'Em qual dos seus fichários gerais a carta fica.');
 }

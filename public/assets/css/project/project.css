@@ -40,6 +40,9 @@
   /* Fundo claro atrás das logos das lojas: logo escura sobre o tema escuro some sem ele. */
   --color-logo-fundo: #ffffff;
 
+  /* --- Cartas em grade: véu sobre a imagem (selos, fundo da folha) --- */
+  --color-veu: rgba(0, 0, 0, 0.62);
+
   /* --- Tipografia --- */
   --font-family-display: 'Sora', 'Outfit', sans-serif;
   --font-family-base: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -1115,3 +1118,236 @@ html.abertura.abertura--saindo::after { opacity: 0; }
 ::view-transition-group(topo), ::view-transition-group(barra-inferior) { animation-duration: 0s; }
 ::view-transition-old(topo), ::view-transition-new(topo),
 ::view-transition-old(barra-inferior), ::view-transition-new(barra-inferior) { animation-duration: 120ms; }
+
+/* ==========================================================================
+   Cartas em grade, no estilo dos apps de coleção (Collectr): imagem grande com cantos redondos, nome numa linha,
+   conjunto e número pequenos, preço em destaque e a variação ao lado. O mesmo cartão serve a busca, o fichário geral
+   e os fichários de coleção/Pokémon (js/tile.js). Só Flexbox, só tokens.
+   ========================================================================== */
+
+/* Resposta imediata ao toque: sem o atraso de 300 ms e sem o clarão cinza do navegador móvel. */
+a, button, summary, label, select, input[type="checkbox"], input[type="radio"] { touch-action: manipulation; }
+a, button { -webkit-tap-highlight-color: transparent; }
+
+.grade--tiles { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-3); }
+.tile {
+  flex: 0 0 calc(50% - var(--space-3) / 2);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* Fora da tela o navegador nem calcula o layout: listas de centenas de cartas rolam sem engasgar. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
+}
+@media (min-width: 480px) {
+  .tile { flex-basis: calc((100% - var(--space-3) * 2) / 3); }
+}
+@media (min-width: 640px) {
+  .grade--tiles { gap: var(--space-5) var(--space-4); }
+  .tile { flex: 0 0 176px; }
+}
+
+.tile--imagem {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  aspect-ratio: 5 / 7;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--color-surface-alt);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.tile--imagem img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+/* A imagem só aparece quando termina de carregar (com um fade): nada de carta pela metade ou piscando. */
+.tile--imagem img.carregada { opacity: 1; }
+.tile--imagem:active { transform: scale(0.97); }
+@media (hover: hover) {
+  .tile--imagem:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+}
+
+/* A carta que falta no fichário de coleção fica apagada, em preto e branco. */
+.tile--esmaecida .tile--imagem img.carregada { filter: grayscale(1); opacity: 0.4; }
+
+.tile--selo {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-veu);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5;
+}
+.tile--selo--ok { background-color: var(--color-primary); color: var(--color-text-invert); }
+
+/* O "+" sobre a imagem: um toque e a carta entra no fichário geral. */
+.tile--acao {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+  color: var(--color-text-invert);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.2s ease;
+}
+.tile--acao:active { transform: scale(0.88); }
+.tile--acao:disabled { opacity: 0.7; cursor: default; }
+.tile--acao--feito { background-color: var(--color-success); animation: tile-pop 0.28s ease-out; }
+@keyframes tile-pop { 0% { transform: scale(0.7); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+.tile--corpo { display: flex; flex-direction: column; gap: 2px; padding-inline: var(--space-1); min-width: 0; }
+.tile--nome, .tile--meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile--nome { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); line-height: 1.3; color: var(--color-text); }
+.tile--meta { font-size: var(--font-size-xs); color: var(--color-text-muted); line-height: 1.3; }
+.tile--linha { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.tile--preco { font-size: var(--font-size-base); font-weight: var(--font-weight-bold); }
+.tile--variacao { font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); }
+.tile--rodape { margin-top: auto; padding-inline: var(--space-1); }
+
+/* Esqueleto: o lugar da carta já aparece pulsando enquanto a busca responde. */
+.tile--esqueleto .tile--imagem { cursor: default; box-shadow: none; animation: esqueleto-pulso 1.4s ease-in-out infinite; }
+.tile--esqueleto .tile--bloco { height: 12px; border-radius: var(--radius-xs); background-color: var(--color-surface-alt); animation: esqueleto-pulso 1.4s ease-in-out infinite; }
+.tile--esqueleto .tile--bloco--curto { width: 55%; }
+
+/* Resultados novos entram com um fade curto, em vez de trocar de uma vez. */
+.tile--entra { animation: entrada-suave 0.3s ease-out backwards; }
+
+/* ---- Pastas: os fichários como capas, com até três cartas à mostra ---- */
+.grade--pastas { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.pasta {
+  flex: 0 0 calc(50% - var(--space-3) / 2);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  color: var(--color-text);
+  transition: transform 0.18s ease, border-color 0.2s ease;
+}
+.pasta:active { transform: scale(0.98); }
+@media (hover: hover) { .pasta:hover { border-color: var(--color-primary-dark); } }
+.pasta--capas {
+  position: relative;
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-alt);
+  overflow: hidden;
+  color: var(--color-text-muted);
+}
+.pasta--capa {
+  position: absolute;
+  height: 104px;
+  aspect-ratio: 5 / 7;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-md);
+  background-color: var(--color-surface);
+}
+.pasta--capa:nth-child(1) { transform: translateX(-30px) rotate(-9deg); }
+.pasta--capa:nth-child(2) { transform: translateX(30px) rotate(9deg); }
+.pasta--capa:nth-child(3) { transform: none; z-index: 1; }
+.pasta--capas--uma .pasta--capa { transform: none; }
+.pasta--selo {
+  align-self: flex-start;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+@media (min-width: 640px) { .pasta { flex: 0 0 220px; } }
+
+/* ---- Folha: a carta aberta (detalhes e edição) sobe de baixo no celular e fica ao centro no computador ---- */
+dialog.folha {
+  width: min(560px, 100%);
+  max-width: 100%;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  overflow: hidden;
+}
+dialog.folha[open] { display: flex; flex-direction: column; animation: folha-sobe 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+dialog.folha::backdrop { background-color: var(--color-veu); animation: folha-fundo 0.2s ease-out; }
+@keyframes folha-sobe { from { transform: translateY(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes folha-fundo { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 640px) {
+  dialog.folha { margin: auto; border-radius: var(--radius-lg); }
+}
+.folha--corpo { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); overflow-y: auto; overscroll-behavior: contain; }
+.folha--cabeca { display: flex; gap: var(--space-4); }
+.folha--imagem { flex: none; width: 112px; aspect-ratio: 5 / 7; border-radius: var(--radius-sm); object-fit: cover; background-color: var(--color-surface-alt); }
+.folha--fechar { align-self: flex-start; margin-left: auto; }
+
+/* Troca de painel (abas do fichário): o painel novo entra com um fade curto. */
+.painel--entra { animation: entrada-suave 0.25s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tile--imagem, .tile--imagem img, .tile--acao, .pasta, .tile--entra, .painel--entra,
+  dialog.folha[open], dialog.folha::backdrop, .tile--acao--feito { animation: none; transition: none; }
+  .tile--esqueleto .tile--imagem, .tile--esqueleto .tile--bloco { animation: none; }
+}
+
+/* A imagem e o "+" dividem a mesma caixa: o botão fica por cima, no canto, sem estar dentro do link da imagem. */
+.tile--moldura { position: relative; }
+
+/* Aviso curto no pé da tela */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100% - var(--space-6));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--font-size-sm);
+  transform: translateX(-50%);
+  animation: toast-entra 0.22s ease-out;
+}
+.toast--texto { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.toast--acao { flex: none; font-weight: var(--font-weight-semibold); color: var(--color-primary); }
+.toast--saindo { opacity: 0; transform: translate(-50%, 8px); transition: opacity 0.2s ease, transform 0.2s ease; }
+@keyframes toast-entra { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (min-width: 640px) { .toast { bottom: var(--space-6); } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast--saindo { animation: none; transition: none; } }
+
+/* Resultados antigos esmaecem (sem piscar) enquanto a nova busca responde. */
+#resultados { transition: opacity 0.2s ease; }
+.resultados--carregando { opacity: 0.45; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #resultados { transition: none; } }

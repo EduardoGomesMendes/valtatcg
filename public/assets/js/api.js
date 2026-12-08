@@ -15,7 +15,47 @@ function ehPaginaPublica() {
   return PUBLICAS.some((p) => window.location.pathname.startsWith(p));
 }
 
+/*
+  Resposta guardada nesta aba (sessionStorage): a tela mostra na hora o que viu da última vez e o servidor confirma em
+  seguida. É o que tira a espera de "tela vazia" ao trocar de aba. Some ao sair da conta e ao fechar a aba.
+*/
+const PREFIXO_RAPIDO = 'rapido:';
+
+export function limparRespostasGuardadas() {
+  try {
+    Object.keys(sessionStorage).filter((k) => k.startsWith(PREFIXO_RAPIDO)).forEach((k) => sessionStorage.removeItem(k));
+  } catch {
+    // sem sessionStorage (modo restrito): simplesmente não há o que limpar.
+  }
+}
+
+/**
+ * GET com resposta guardada: chama aoDados(dados, doGuardado) uma vez com o guardado (se houver) e outra com o
+ * do servidor (só se for diferente). Sem guardado e com erro, o erro sobe; com guardado, o erro é engolido (a tela já tem dado).
+ */
+export async function apiRapida(caminho, aoDados) {
+  const chave = PREFIXO_RAPIDO + caminho;
+  let guardado = null;
+  try {
+    guardado = sessionStorage.getItem(chave);
+    if (guardado) aoDados(JSON.parse(guardado), true);
+  } catch {
+    guardado = null;
+  }
+  try {
+    const novo = await api(caminho);
+    const texto = JSON.stringify(novo);
+    try { sessionStorage.setItem(chave, texto); } catch { /* cheio: segue sem guardar */ }
+    if (texto !== guardado) aoDados(novo, false);
+    return novo;
+  } catch (erro) {
+    if (!guardado) throw erro;
+    return null;
+  }
+}
+
 export async function api(caminho, opcoes = {}) {
+  if (caminho === '/sair') limparRespostasGuardadas();
   const resposta = await fetch(`/api${caminho}`, {
     ...opcoes,
     credentials: 'same-origin',
@@ -27,6 +67,7 @@ export async function api(caminho, opcoes = {}) {
 
   if (!resposta.ok) {
     if (resposta.status === 401 && !ehPaginaPublica()) {
+      limparRespostasGuardadas();
       const destino = encodeURIComponent(window.location.pathname + window.location.search);
       window.location.href = `/entrar/?destino=${destino}`;
       throw new Error('não autenticado');
@@ -336,8 +377,30 @@ export function fecharAbertura() {
   }, espera);
 }
 
+/**
+ * Ao encostar o dedo (ou o mouse) num link de dentro do site, o navegador já busca a página: quando o toque se completa,
+ * ela está pronta. Só para links do mesmo site e uma vez por página.
+ */
+function ligarPrecarga() {
+  const feitas = new Set();
+  const precarregar = (ev) => {
+    const link = ev.target instanceof Element ? ev.target.closest('a[href^="/"]') : null;
+    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+    const url = new URL(link.href, window.location.origin);
+    if (url.origin !== window.location.origin || url.pathname === window.location.pathname || feitas.has(url.pathname + url.search)) return;
+    feitas.add(url.pathname + url.search);
+    const dica = document.createElement('link');
+    dica.rel = 'prefetch';
+    dica.href = url.pathname + url.search;
+    document.head.append(dica);
+  };
+  document.addEventListener('pointerdown', precarregar, { passive: true });
+  document.addEventListener('mouseover', precarregar, { passive: true });
+}
+
 export async function prepararCabecalho() {
   inicializarMenuAvatar();
+  ligarPrecarga();
   // O menu de baixo não depende de nada do servidor: aparece junto com a página (sem sumir e voltar a cada troca).
   montarBarraInferior();
 

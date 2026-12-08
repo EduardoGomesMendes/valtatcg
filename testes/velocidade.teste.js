@@ -157,6 +157,29 @@ ok('a barra de cada página tem exatamente os atalhos de atalhos.js (rode script
 ok('a página mostra como ativa a aba em que está', /href="\/fichario\/" aria-current="page"/.test(fs.readFileSync(new URL('../public/fichario/index.html', import.meta.url), 'utf8')));
 ok('o api.js lê os atalhos de atalhos.js (uma lista só)', /from '\.\/atalhos\.js'/.test(apiJs) && !/const ATALHOS = \[/.test(apiJs));
 
+console.log('\n--- fluidez e cartas em grade ---');
+
+const lerPublic = (p) => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), 'utf8');
+const buscarJs = lerPublic('assets/js/buscar.js');
+const ficharioJs = lerPublic('assets/js/fichario.js');
+const colecaoHtml = lerPublic('colecao/index.html');
+const buscarHtml = lerPublic('buscar/index.html');
+const ficharioHtml = lerPublic('fichario/index.html');
+
+ok('a Coleção não lista mais as cartas: só as pastas dos fichários gerais', !colecaoHtml.includes('id="lista-itens"') && colecaoHtml.includes('id="lista-pastas"') && !/Minhas cartas/.test(colecaoHtml));
+ok('a busca guarda a carta com um toque ("+" soma no fichário principal), sem formulário', /somar: *true/.test(buscarJs) && !/formularioAdicionar/.test(buscarJs));
+ok('a busca cancela a resposta velha (AbortController) e mostra esqueletos enquanto carrega', /new AbortController/.test(buscarJs) && /esqueletosDeTile/.test(buscarJs));
+ok('a busca acompanha a digitação (com espera e mínimo de letras) e lembra buscas repetidas', /setTimeout\(\(\) => buscar\(texto\), [0-9]+\)/.test(buscarJs) && /respostasDaBusca/.test(buscarJs));
+ok('resultados e fichário usam o mesmo cartão (tile.js) em grade', /grade--tiles/.test(buscarHtml) && /grade--tiles/.test(ficharioHtml) && /criarTile/.test(buscarJs) && /criarTile/.test(ficharioJs));
+ok('Coleção e Fichário mostram na hora o que a aba já viu e se corrigem depois (apiRapida)', /apiRapida/.test(colecaoJs) && /apiRapida/.test(ficharioJs) && /export async function apiRapida/.test(apiJs));
+ok('as respostas guardadas na aba somem ao sair da conta e quando a sessão expira', apiJs.includes("caminho === '/sair') limparRespostasGuardadas") && /status === 401[\s\S]{0,160}limparRespostasGuardadas/.test(apiJs));
+ok('o fichário abre em "Meus fichários", com os gerais antes dos de Pokémon e coleção', ficharioHtml.indexOf('id="lista-gerais"') > 0 && ficharioHtml.indexOf('id="lista-gerais"') < ficharioHtml.indexOf('id="lista-outros"') && /data-aba="meus">Meus fichários/.test(ficharioHtml) && ficharioHtml.indexOf('data-aba="meus"') < ficharioHtml.indexOf('data-aba="colecoes"'));
+const novos = ['tile.js', 'capa-fichario.js', 'folha-carta.js', 'formulario-item.js', 'toast.js'].map((n) => [n, lerPublic(`assets/js/${n}`)]);
+ok('os módulos novos de cartas só escrevem texto com textContent (nada de innerHTML)', novos.every(([, js]) => !/innerHTML|insertAdjacentHTML|outerHTML/.test(js)), novos.filter(([, js]) => /innerHTML|insertAdjacentHTML/.test(js)).map(([n]) => n).join(', '));
+ok('o CSS respeita "reduzir movimento" nas animações novas (cartas, folha, aviso)', /prefers-reduced-motion: reduce\) \{\s*\.tile--imagem/.test(projectCss) && projectCss.includes('.toast, .toast--saindo { animation: none'));
+ok('toque sem atraso e sem clarão no celular', /touch-action: manipulation/.test(projectCss) && /-webkit-tap-highlight-color: transparent/.test(projectCss));
+ok('cartas fora da tela não custam layout (content-visibility)', /\.tile \{[^}]*content-visibility: auto/.test(projectCss));
+
 servidor.close();
 db.close();
 try {

@@ -1,9 +1,17 @@
-import { api, avisar, avisarComAssinatura, frasePlanoGratis, el, limpar, prepararCabecalho } from './api.js';
+import { api, apiRapida, avisar, avisarComAssinatura, frasePlanoGratis, el, limpar, prepararCabecalho } from './api.js';
 import { carregarCambio, preco } from './moeda.js';
+import { carregarEstados, carregarFicharios, FICHARIOS, rotuloDaVariante } from './opcoes-carta.js';
+import { criarTile } from './tile.js';
+import { criarPasta } from './capa-fichario.js';
+import { abrirFolhaDoItem } from './folha-carta.js';
 
 /*
-  Fichário: escolhe uma coleção e mostra, carta a carta, o que a pessoa tem e o que falta.
-  "Marcar" cadastra a carta na coleção (o mesmo caminho da busca, com o mesmo limite do plano grátis).
+  Fichário: a aba das cartas da pessoa.
+    Meus fichários  os gerais (onde as cartas ficam) em primeiro lugar, depois os de Pokémon e de coleção
+    Coleções        todas as coleções do jogo, para ver e completar
+    um fichário     ?meu=ID (geral, de Pokémon ou de coleção) ou ?colecao=ID (qualquer coleção)
+  No fichário geral cada carta abre numa folha com as especificações (versão, estado, preço pago, data).
+  Nos de coleção e de Pokémon, marcar "tenho" cadastra a carta (o mesmo caminho da busca, com o mesmo limite do plano grátis).
   Todo texto vem para a tela por textContent: nome de carta e de coleção nunca viram HTML.
 */
 
@@ -23,12 +31,14 @@ const caminhoDoFichario = () => (meuId ? `/fichario/pessoais/${meuId}` : `/ficha
 
 /** Minúsculas e sem acento, para "pokemon" achar "Pokémon" na busca. */
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const quantas = (n, singular, plural) => `${n} ${n === 1 ? singular : plural}`;
 
 /* ------------------------------------------------------------------ */
-/* Lista de coleções                                                    */
+/* Lista: Meus fichários e Coleções                                     */
 /* ------------------------------------------------------------------ */
 
 let todasAsColecoes = [];
+let colecoesLigadas = false;
 
 function cartaoDaColecao(c) {
   const cartao = el('a', 'cartao fichario--colecao p--3 flex flex--col gap--2', '');
@@ -40,6 +50,7 @@ function cartaoDaColecao(c) {
     img.src = c.logo;
     img.alt = '';
     img.loading = 'lazy';
+    img.decoding = 'async';
     img.className = 'fichario--logo';
     logo.append(img);
   }
@@ -63,7 +74,7 @@ function cartaoDaColecao(c) {
   return cartao;
 }
 
-function desenharLista() {
+function desenharColecoes() {
   const $lista = document.getElementById('lista-colecoes');
   const termo = normalizar(document.getElementById('busca-colecao').value.trim());
   const soComecadas = document.getElementById('so-comecadas').checked;
@@ -96,33 +107,70 @@ function desenharLista() {
   }
 }
 
-async function abrirLista() {
-  $telaLista.classList.remove('hidden');
+async function abrirColecoes() {
+  if (!colecoesLigadas) {
+    colecoesLigadas = true;
+    document.getElementById('busca-colecao').addEventListener('input', desenharColecoes);
+    document.getElementById('so-comecadas').addEventListener('change', desenharColecoes);
+  }
   try {
-    // O câmbio vem junto: os cartões mostram valores em dinheiro.
-    const [resposta] = await Promise.all([api('/fichario/colecoes'), carregarCambio()]);
-    todasAsColecoes = resposta.colecoes;
+    await carregarCambio();
+    // O que a aba já viu aparece na hora; o servidor confirma em seguida.
+    await apiRapida('/fichario/colecoes', (r) => {
+      todasAsColecoes = r.colecoes;
+      desenharColecoes();
+    });
     avisar($avisoLista, null);
   } catch (erro) {
     avisar($avisoLista, erro.message);
-    return;
   }
-  desenharLista();
-  document.getElementById('busca-colecao').addEventListener('input', desenharLista);
-  document.getElementById('so-comecadas').addEventListener('change', desenharLista);
-  ligarAbas();
 }
 
-/* ------------------------------------------------------------------ */
-/* Meus fichários (por Pokémon)                                         */
-/* ------------------------------------------------------------------ */
-
 const $avisoMeus = document.getElementById('aviso-meus');
-let meusCarregados = false;
+let criacaoLigada = false;
+
+function desenharMeus(resposta) {
+  const gerais = resposta.fichariosPessoais.filter((f) => f.tipo === 'geral');
+  const outros = resposta.fichariosPessoais.filter((f) => f.tipo !== 'geral');
+  const podeCriar = resposta.podeCriar;
+
+  const $gerais = document.getElementById('lista-gerais');
+  limpar($gerais);
+  // O principal vem primeiro (a lista do servidor vem do mais novo para o mais antigo).
+  [...gerais].sort((a, b) => (b.id === resposta.principalId) - (a.id === resposta.principalId) || a.id - b.id)
+    .forEach((f) => $gerais.append(criarPasta(f)));
+  // Quem está no plano grátis tem um geral só: em vez do formulário, o convite.
+  document.getElementById('form-geral').classList.toggle('hidden', !podeCriar);
+  document.getElementById('convite-geral').classList.toggle('hidden', podeCriar);
+
+  // Pokémon e coleção: a seção existe para quem pode criar ou já tem algum (quem cancelou continua vendo o que criou).
+  document.getElementById('secao-outros').classList.toggle('hidden', !podeCriar && !outros.length);
+  document.getElementById('convite-assinar').classList.toggle('hidden', podeCriar);
+  document.getElementById('novo-fichario').classList.toggle('hidden', !podeCriar);
+  const $outros = document.getElementById('lista-outros');
+  limpar($outros);
+  outros.forEach((f) => $outros.append(criarPasta(f)));
+
+  if (podeCriar && !criacaoLigada) {
+    criacaoLigada = true;
+    ligarCriacao();
+    ligarCriacaoGeral();
+  }
+}
+
+async function abrirMeus() {
+  try {
+    await carregarCambio();
+    await apiRapida('/fichario/pessoais', desenharMeus);
+    avisar($avisoMeus, null);
+  } catch (erro) {
+    avisar($avisoMeus, erro.message);
+  }
+}
 
 function ligarAbas() {
   const botoes = [...document.querySelectorAll('#abas-fichario [data-aba]')];
-  const mostrar = (aba) => {
+  const mostrar = (aba, { gravar = true } = {}) => {
     botoes.forEach((b) => {
       const ativo = b.dataset.aba === aba;
       b.classList.toggle('botao--primario', ativo);
@@ -130,57 +178,27 @@ function ligarAbas() {
     });
     document.getElementById('aba-colecoes').classList.toggle('hidden', aba !== 'colecoes');
     document.getElementById('aba-meus').classList.toggle('hidden', aba !== 'meus');
-    if (aba === 'meus') abrirMeus();
+    // O endereço acompanha a aba (sem recarregar nem empilhar histórico): o "voltar" de dentro de um fichário cai na aba certa.
+    if (gravar) window.history.replaceState(null, '', aba === 'colecoes' ? '/fichario/?aba=colecoes' : '/fichario/');
+    if (aba === 'colecoes') abrirColecoes(); else abrirMeus();
   };
   botoes.forEach((b) => b.addEventListener('click', () => mostrar(b.dataset.aba)));
-  if (parametros.get('aba') === 'meus') mostrar('meus');
+  // Os fichários da pessoa vêm primeiro; as coleções só abrem pedindo (ou em segundo plano, com o cache sendo preparado).
+  mostrar(parametros.get('aba') === 'colecoes' ? 'colecoes' : 'meus', { gravar: false });
+  if (parametros.get('aba') !== 'colecoes') {
+    const quandoOcioso = window.requestIdleCallback ?? ((f) => setTimeout(f, 1500));
+    quandoOcioso(() => { apiRapida('/fichario/colecoes', () => {}).catch(() => {}); });
+  }
 }
 
-function cartaoDoMeu(f) {
-  const cartao = el('a', 'cartao fichario--colecao p--3 flex flex--col gap--2', '');
-  cartao.href = `/fichario/?meu=${encodeURIComponent(f.id)}`;
-  cartao.append(el('span', 'text--sm weight--semibold carta--nome', f.nome));
-  if (f.tipo === 'geral') {
-    // Livre: sem total nem "falta", só quantas cartas diferentes estão guardadas.
-    cartao.append(el('span', 'text--xs text--muted', `Geral · ${quantas(f.tenho, 'carta', 'cartas')}`));
-    return cartao;
-  }
-  if (!f.baixado) {
-    cartao.append(el('span', 'text--xs text--muted', 'Toque para carregar as cartas'));
-    return cartao;
-  }
-  const completo = f.total > 0 && f.tenho >= f.total;
-  cartao.append(el('span', `text--xs ${completo ? 'text--success weight--semibold' : 'text--muted'}`, completo ? `Completo · ${f.total} cartas` : `${f.tenho} de ${f.total} cartas`));
-  const barra = document.createElement('progress');
-  barra.className = 'progresso';
-  barra.max = Math.max(1, f.total);
-  barra.value = Math.min(f.tenho, barra.max);
-  cartao.append(barra);
-  return cartao;
+function abrirLista() {
+  $telaLista.classList.remove('hidden');
+  ligarAbas();
 }
 
-async function abrirMeus() {
-  if (meusCarregados) return;
-  let resposta;
-  try {
-    resposta = await api('/fichario/pessoais');
-  } catch (erro) {
-    avisar($avisoMeus, erro.message);
-    return;
-  }
-  meusCarregados = true;
-  avisar($avisoMeus, null);
-  // Quem não assina vê o convite no lugar do formulário; o que já criou antes de cancelar continua na lista, só para olhar.
-  document.getElementById('novo-fichario').classList.toggle('hidden', !resposta.podeCriar);
-  document.getElementById('convite-assinar').classList.toggle('hidden', resposta.podeCriar);
-  const $lista = document.getElementById('lista-meus');
-  limpar($lista);
-  resposta.fichariosPessoais.forEach((f) => $lista.append(cartaoDoMeu(f)));
-  if (resposta.podeCriar) {
-    ligarCriacao();
-    ligarCriacaoGeral();
-  }
-}
+/* ------------------------------------------------------------------ */
+/* Criar fichários                                                      */
+/* ------------------------------------------------------------------ */
 
 function ligarCriacaoGeral() {
   const $form = document.getElementById('form-geral');
@@ -237,7 +255,7 @@ async function criarFichario(pokemon, botao) {
   botao.disabled = true;
   avisar($avisoMeus, null);
   try {
-    const { fichario } = await api('/fichario/pessoais', { method: 'POST', body: JSON.stringify({ pokedex: pokemon.pokedex }) });
+    const { fichario } = await api('/fichario/pessoais', { method: 'POST', body: JSON.stringify({ tipo: 'pokemon', pokedex: pokemon.pokedex }) });
     window.location.href = `/fichario/?meu=${encodeURIComponent(fichario.id)}`;
   } catch (erro) {
     avisarComAssinatura($avisoMeus, erro);
@@ -246,70 +264,57 @@ async function criarFichario(pokemon, botao) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Uma coleção                                                          */
+/* Um fichário aberto                                                   */
 /* ------------------------------------------------------------------ */
 
-let dados = null; // { colecao, cartas, resumo } do servidor
+let dados = null; // { colecao, cartas, resumo, pessoal? } do servidor
+let itensDoGeral = []; // no fichário geral: as linhas da coleção que estão nele
 let filtro = 'todas';
 let soPrincipal = false;
 let cota = null;
-const fichas = new Map(); // id da carta → elemento, para atualizar uma carta sem redesenhar a grade
+const fichas = new Map(); // id da carta → { raiz }, para trocar uma carta sem redesenhar a grade
+
+const $grade = document.getElementById('grade-cartas');
 
 /** Fichário geral: livre, sem lista do que falta (só mostra o que a pessoa guardou nele). */
 const ehGeral = () => dados?.pessoal?.tipo === 'geral';
 
-const $grade = document.getElementById('grade-cartas');
-
-function textoDoEstado(carta) {
-  return carta.quantidade > 1 ? `✓ Tenho · ${carta.quantidade}` : '✓ Tenho';
-}
-
-/** O que muda numa ficha quando a carta é marcada ou tirada: a cor, o texto e os botões. */
-function pintarFicha(ficha, carta) {
-  ficha.classList.toggle('ficha--tenho', carta.tenho);
-  ficha.classList.toggle('ficha--falta', !carta.tenho);
-  const area = ficha.querySelector('.ficha--estado');
-  limpar(area);
-
-  if (ehGeral()) {
-    // No fichário geral toda carta está guardada: o botão a tira DAQUI (ela continua na coleção).
-    area.append(el('span', 'text--xs weight--semibold text--success', carta.quantidade > 1 ? `Qtd: ${carta.quantidade}` : 'Qtd: 1'));
-    const tirar = el('button', 'botao botao--secundario botao--pequeno ficha--acao', 'Tirar do fichário');
-    tirar.type = 'button';
-    tirar.addEventListener('click', () => tirarDoFichario(carta, tirar));
-    area.append(tirar);
-  } else if (carta.tenho) {
-    area.append(el('span', 'text--xs weight--semibold text--success', textoDoEstado(carta)));
-    const tirar = el('button', 'botao botao--secundario botao--pequeno ficha--acao', 'Tirar');
-    tirar.type = 'button';
-    tirar.addEventListener('click', () => tirarCarta(carta, tirar));
-    area.append(tirar);
-  } else {
-    const marcar = el('button', 'botao botao--primario botao--pequeno ficha--acao', 'Tenho');
-    marcar.type = 'button';
-    marcar.title = 'Adicionar esta carta à sua coleção';
-    marcar.addEventListener('click', () => marcarCarta(carta, marcar));
-    area.append(marcar);
+/** Cartão de uma carta de coleção ou de Pokémon: apagado se falta (com o "+" para marcar), vivo se tem (com "Tirar"). */
+function desenharFicha(carta) {
+  let rodape = null;
+  if (carta.tenho) {
+    rodape = el('button', 'botao botao--secundario botao--pequeno w--full', 'Tirar da coleção');
+    rodape.type = 'button';
+    rodape.addEventListener('click', () => tirarCarta(carta, rodape));
   }
+  const mostrarColecao = meuId && dados?.pessoal?.tipo !== 'set';
+  return criarTile({
+    imagem: carta.imagem,
+    nome: carta.nome,
+    meta: [`#${carta.numero ?? '?'}`, mostrarColecao ? carta.colecao : null].filter(Boolean).join(' · '),
+    preco: carta.precoUsd === null ? 'sem preço' : preco(carta.precoUsd),
+    selo: carta.tenho ? (carta.quantidade > 1 ? `✓ ×${carta.quantidade}` : '✓') : null,
+    seloOk: carta.tenho,
+    esmaecida: !carta.tenho,
+    href: `/carta/?id=${encodeURIComponent(carta.id)}`,
+    acao: carta.tenho ? null : { rotulo: `Marcar ${carta.nome} como tenho`, aoClicar: (botao) => marcarCarta(carta, botao) },
+    rodape,
+  });
 }
 
-function criarFicha(carta) {
-  const ficha = el('article', 'ficha flex flex--col gap--1', '');
-  const link = el('a', 'ficha--imagem', '');
-  link.href = `/carta/?id=${encodeURIComponent(carta.id)}`;
-  const img = document.createElement('img');
-  img.className = 'imagem--carta';
-  img.loading = 'lazy';
-  img.alt = carta.nome;
-  if (carta.imagem) img.src = carta.imagem;
-  link.append(img);
-  ficha.append(link);
-  ficha.append(el('span', 'text--xs weight--semibold ficha--nome', `#${carta.numero ?? '?'} ${carta.nome}`));
-  if (meuId && carta.colecao && dados?.pessoal?.tipo !== 'set') ficha.append(el('span', 'text--xs text--muted', carta.colecao));
-  ficha.append(el('span', 'text--xs text--muted', carta.precoUsd === null ? 'sem preço' : preco(carta.precoUsd)));
-  ficha.append(el('div', 'ficha--estado flex flex--col gap--1', ''));
-  pintarFicha(ficha, carta);
-  return ficha;
+/** Cartão de uma carta que a pessoa tem no fichário geral: o toque abre a folha com as especificações. */
+function desenharItemDoGeral(item) {
+  const detalhe = [item.variante ? rotuloDaVariante(item.variante) : null, item.condicao].filter(Boolean).join(' · ');
+  return criarTile({
+    imagem: item.imagem_pequena,
+    nome: item.nome,
+    meta: [item.set_nome, item.numero ? `#${item.numero}` : null].filter(Boolean).join(' · '),
+    detalhe: detalhe || null,
+    preco: preco(item.preco_estimado_usd ?? item.preco_mercado_usd),
+    variacao: item.variacao ? { percentual: item.variacao.percentual, desde: item.variacao.desde } : null,
+    selo: item.quantidade > 1 ? `×${item.quantidade}` : null,
+    aoAbrir: () => abrirFolhaDoItem(item, { aoMudar: atualizar }),
+  });
 }
 
 function cartaVisivel(carta) {
@@ -322,38 +327,48 @@ function cartaVisivel(carta) {
 function desenharGrade() {
   limpar($grade);
   fichas.clear();
-  const visiveis = dados.cartas.filter(cartaVisivel);
-  if (!visiveis.length) {
-    if (ehGeral()) {
-      $grade.append(el('p', 'text--sm text--muted', 'Nenhuma carta aqui ainda. Ao adicionar uma carta pela Busca, ou ao editá-la na Coleção, escolha "Guardar no fichário".'));
+
+  if (ehGeral()) {
+    if (!itensDoGeral.length) {
+      const vazio = el('div', 'flex flex--col gap--2 items--start', '');
+      vazio.append(el('p', 'text--sm text--muted', 'Nenhuma carta aqui ainda. Na Busca, toque no "+" de uma carta para guardá-la.'));
+      const buscar = el('a', 'botao botao--primario botao--pequeno', 'Buscar cartas');
+      buscar.href = '/buscar/';
+      vazio.append(buscar);
+      $grade.append(vazio);
       return;
     }
+    itensDoGeral.forEach((item) => $grade.append(desenharItemDoGeral(item).raiz));
+    return;
+  }
+
+  const visiveis = dados.cartas.filter(cartaVisivel);
+  if (!visiveis.length) {
     $grade.append(el('p', 'text--sm text--muted', filtro === 'faltam' ? 'Nenhuma carta falta: a coleção está completa.' : filtro === 'tenho' ? 'Você ainda não marcou nenhuma carta desta coleção.' : 'Nenhuma carta.'));
     return;
   }
   for (const carta of visiveis) {
-    const ficha = criarFicha(carta);
-    fichas.set(carta.id, ficha);
-    $grade.append(ficha);
+    const tile = desenharFicha(carta);
+    fichas.set(carta.id, tile);
+    $grade.append(tile.raiz);
   }
 }
-
-const quantas = (n, singular, plural) => `${n} ${n === 1 ? singular : plural}`;
 
 function desenharResumoGeral() {
   const { colecao, resumo } = dados;
   document.getElementById('colecao-nome').textContent = colecao.nome;
   document.getElementById('colecao-serie').textContent = 'Fichário geral · livre, sem lista do que falta';
-  const unidades = dados.cartas.reduce((total, c) => total + c.quantidade, 0);
-  document.getElementById('colecao-progresso').textContent = resumo.total
-    ? `${quantas(resumo.total, 'carta diferente', 'cartas diferentes')} · ${quantas(unidades, 'unidade', 'unidades')}`
+  const unidades = itensDoGeral.reduce((total, i) => total + i.quantidade, 0);
+  const cartasDiferentes = new Set(itensDoGeral.map((i) => i.carta_id)).size;
+  document.getElementById('colecao-progresso').textContent = cartasDiferentes
+    ? `${quantas(cartasDiferentes, 'carta diferente', 'cartas diferentes')} · ${quantas(unidades, 'unidade', 'unidades')}`
     : 'Nenhuma carta guardada ainda';
   document.getElementById('colecao-barra').classList.add('hidden');
   for (const id of ['stat-custo-total', 'stat-faltam', 'stat-custo', 'stat-repetidas', 'filtros', 'rotulo-principal', 'nota-precos']) {
     document.getElementById(id).classList.add('hidden');
   }
   document.getElementById('colecao-valor').textContent = resumo.valorQueTenhoUsd > 0 ? preco(resumo.valorQueTenhoUsd) : '—';
-  document.getElementById('colecao-nota').textContent = 'O valor usa a versão e o estado que você informou em cada carta (uma estimativa). Tirar uma carta daqui não a apaga da sua coleção.';
+  document.getElementById('colecao-nota').textContent = 'O valor usa a versão e o estado que você informou em cada carta (uma estimativa). Toque numa carta para informar versão, estado, preço pago e data.';
 }
 
 function desenharResumo() {
@@ -426,20 +441,29 @@ async function carregarCota() {
   desenharCota();
 }
 
-/** Busca os números de novo e atualiza só o que mudou: cabeçalho e as fichas que trocaram de estado (a grade não pisca). */
+/** Busca os números de novo e atualiza só o que mudou: cabeçalho e as cartas que trocaram de estado (a grade não pisca). */
 async function atualizar() {
+  if (ehGeral()) {
+    // No geral, o que muda é a lista inteira (valor, versão, quantidade, fichário): refaz com o que o servidor tem agora.
+    const [novo, colecao] = await Promise.all([api(caminhoDoFichario()), api('/colecao')]);
+    dados = novo;
+    itensDoGeral = colecao.itens.filter((i) => i.fichario_id === Number(meuId));
+    desenharResumo();
+    desenharGrade();
+    return;
+  }
   const novo = await api(caminhoDoFichario());
   const antes = new Map(dados.cartas.map((c) => [c.id, c]));
   dados = novo;
   desenharResumo();
-  if (ehGeral()) {
-    desenharGrade(); // quem sai do fichário some da lista; no geral não há marcar/tirar em massa, então redesenhar não incomoda
-    return;
-  }
   for (const carta of dados.cartas) {
     const ficha = fichas.get(carta.id);
     const velha = antes.get(carta.id);
-    if (ficha && (velha?.tenho !== carta.tenho || velha?.quantidade !== carta.quantidade)) pintarFicha(ficha, carta);
+    if (ficha && (velha?.tenho !== carta.tenho || velha?.quantidade !== carta.quantidade)) {
+      const nova = desenharFicha(carta);
+      ficha.raiz.replaceWith(nova.raiz);
+      fichas.set(carta.id, nova);
+    }
   }
   await carregarCota();
 }
@@ -448,7 +472,8 @@ async function marcarCarta(carta, botao) {
   botao.disabled = true;
   avisar($avisoColecao, null);
   try {
-    await api('/colecao', { method: 'POST', body: JSON.stringify({ cartaId: carta.id, quantidade: 1 }) });
+    // Marcar "tenho" guarda a carta no fichário geral principal (e soma, se já houver).
+    await api('/colecao', { method: 'POST', body: JSON.stringify({ cartaId: carta.id, quantidade: 1, somar: true }) });
     await atualizar();
   } catch (erro) {
     avisarComAssinatura($avisoColecao, erro);
@@ -456,19 +481,6 @@ async function marcarCarta(carta, botao) {
       cota = erro.corpo.cota;
       desenharCota();
     }
-    botao.disabled = false;
-  }
-}
-
-async function tirarDoFichario(carta, botao) {
-  if (!window.confirm(`Tirar "${carta.nome}" deste fichário? Ela continua na sua coleção.`)) return;
-  botao.disabled = true;
-  avisar($avisoColecao, null);
-  try {
-    for (const item of carta.itens) await api(`/colecao/${item.id}`, { method: 'PATCH', body: JSON.stringify({ ficharioId: null }) });
-    await atualizar();
-  } catch (erro) {
-    avisar($avisoColecao, erro.message);
     botao.disabled = false;
   }
 }
@@ -506,18 +518,18 @@ function ligarControles() {
   });
 }
 
-/** Renomear e apagar o fichário personalizado (o servidor só deixa assinante; o botão some para quem não pode). */
-async function ligarAcoesDoPessoal() {
+/**
+ * Renomear e apagar o fichário personalizado. Renomear o principal é de todos (é o único de quem está no plano grátis);
+ * o resto, e apagar, é de assinante; o principal não se apaga. O servidor é quem decide: o botão só some de quem não pode.
+ */
+function ligarAcoesDoPessoal() {
   const voltar = document.getElementById('voltar-lista');
-  voltar.href = '/fichario/?aba=meus';
+  voltar.href = '/fichario/';
   voltar.textContent = '← Meus fichários';
-  let podeMudar = false;
-  try {
-    podeMudar = (await api('/fichario/pessoais')).podeCriar;
-  } catch {
-    podeMudar = false;
-  }
+  const ehPrincipal = FICHARIOS.principalId === Number(meuId);
+  const podeMudar = FICHARIOS.podeCriar || ehPrincipal;
   document.getElementById('acoes-pessoal').classList.toggle('hidden', !podeMudar);
+  document.getElementById('btn-apagar-fichario').classList.toggle('hidden', ehPrincipal || !FICHARIOS.podeCriar);
 
   document.getElementById('btn-renomear').addEventListener('click', async () => {
     const novo = window.prompt('Novo nome do fichário:', dados.colecao.nome)?.trim();
@@ -532,10 +544,11 @@ async function ligarAcoesDoPessoal() {
     }
   });
   document.getElementById('btn-apagar-fichario').addEventListener('click', async () => {
-    if (!window.confirm(`Apagar o fichário "${dados.colecao.nome}"? As cartas que você marcou continuam na sua coleção.`)) return;
+    const complemento = ehGeral() ? 'As cartas que estão nele voltam para o seu fichário principal.' : 'As cartas que você marcou continuam na sua coleção.';
+    if (!window.confirm(`Apagar o fichário "${dados.colecao.nome}"? ${complemento}`)) return;
     try {
       await api(`/fichario/pessoais/${meuId}`, { method: 'DELETE' });
-      window.location.href = '/fichario/?aba=meus';
+      window.location.href = '/fichario/';
     } catch (erro) {
       avisarComAssinatura($avisoColecao, erro);
     }
@@ -581,11 +594,26 @@ async function abrirColecao() {
     avisar($avisoColecao, 'Coleção inválida. Volte e escolha uma da lista.');
     return;
   }
-  avisar($avisoColecao, 'Carregando as cartas da coleção…', 'info');
+  avisar($avisoColecao, 'Carregando as cartas…', 'info');
   try {
     // Na primeira vez que uma coleção é aberta o servidor busca as cartas na fonte, o que pode levar alguns segundos.
-    const [resposta] = await Promise.all([api(caminhoDoFichario()), carregarCambio(), carregarCota()]);
-    dados = resposta;
+    await Promise.all([carregarCambio(), carregarEstados(), carregarFicharios(), carregarCota()]);
+    const eDeCartasGuardadas = meuId && FICHARIOS.gerais.some((g) => String(g.id) === meuId);
+    if (eDeCartasGuardadas) {
+      // O geral usa a lista da coleção (cada linha com versão, estado e preço pago): mostra na hora o que a aba já viu.
+      const partes = {};
+      const juntar = (chave) => (valor) => {
+        partes[chave] = valor;
+        if (!partes.ficha || !partes.itens) return;
+        dados = partes.ficha;
+        itensDoGeral = partes.itens.itens.filter((i) => i.fichario_id === Number(meuId));
+        desenharResumo();
+        desenharGrade();
+      };
+      await Promise.all([apiRapida(caminhoDoFichario(), juntar('ficha')), apiRapida('/colecao', juntar('itens'))]);
+    } else {
+      dados = await api(caminhoDoFichario());
+    }
   } catch (erro) {
     avisar($avisoColecao, erro.status === 404 ? (meuId ? 'Fichário não encontrado. Volte para a lista.' : 'Coleção não encontrada. Volte e escolha uma da lista.') : erro.message);
     return;
@@ -594,8 +622,10 @@ async function abrirColecao() {
   if (meuId) ligarAcoesDoPessoal(); else ligarAdicionarAosMeus();
   document.title = `${dados.colecao.nome} · Fichário · ValtaTCG`;
   ligarControles();
-  desenharResumo();
-  desenharGrade();
+  if (!ehGeral()) {
+    desenharResumo();
+    desenharGrade();
+  }
 }
 
 document.getElementById('btn-sair')?.addEventListener('click', async () => {

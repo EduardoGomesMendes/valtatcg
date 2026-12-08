@@ -65,30 +65,26 @@
     <section class="flex flex--col gap--4 hidden" id="tela-lista">
       <div class="flex flex--col gap--1">
         <h1 class="text--xl weight--bold">Fichário</h1>
-        <p class="text--sm text--muted">Escolha uma coleção e veja quais cartas você já tem, o que falta e quanto custa para completar.</p>
+        <p class="text--sm text--muted">Suas cartas, organizadas em fichários.</p>
       </div>
       <p class="hidden" id="aviso-lista"></p>
       <div class="flex gap--2" role="group" aria-label="Tipo de fichário" id="abas-fichario">
-        <button type="button" class="botao botao--primario botao--pequeno" data-aba="colecoes">Coleções</button>
-        <button type="button" class="botao botao--secundario botao--pequeno" data-aba="meus">Meus fichários</button>
+        <button type="button" class="botao botao--primario botao--pequeno" data-aba="meus">Meus fichários</button>
+        <button type="button" class="botao botao--secundario botao--pequeno" data-aba="colecoes">Coleções</button>
         <a href="/lacrados/" class="botao botao--secundario botao--pequeno">Lacrados</a>
       </div>
 
-      <div class="flex flex--col gap--4" id="aba-colecoes">
-        <div class="flex flex--wrap gap--3 items--center">
-          <input class="campo campo--seguro flex--1 fichario--busca" type="search" id="busca-colecao" placeholder="Buscar coleção ou série (ex.: 151, Scarlet)" autocomplete="off" aria-label="Buscar coleção">
-          <label class="flex items--center gap--2 text--sm nao--encolhe"><input type="checkbox" id="so-comecadas"> Só as que comecei</label>
-        </div>
-        <div class="flex flex--col gap--5" id="lista-colecoes"></div>
-        <p class="text--xs text--muted">Os nomes das coleções e das cartas vêm em inglês, como na fonte dos dados.</p>
-      </div>
-
-      <!-- Fichários personalizados: criar é para assinantes; quem não assina vê o convite -->
-      <div class="flex flex--col gap--4 hidden" id="aba-meus">
-        <p class="text--sm text--muted">Monte os seus fichários: um geral, para separar as cartas como quiser, um por Pokémon ou uma coleção para completar. Ao adicionar uma carta, você escolhe em qual fichário geral ela fica.</p>
+      <!-- Meus fichários: os gerais primeiro (é onde ficam as cartas), depois os de Pokémon e de coleção -->
+      <div class="flex flex--col gap--5 painel--entra" id="aba-meus">
         <p class="hidden" id="aviso-meus"></p>
-        <div class="cartao p--4 flex flex--col gap--4 hidden" id="novo-fichario">
-          <form class="flex flex--col gap--2" id="form-geral">
+
+        <section class="flex flex--col gap--3" aria-labelledby="titulo-gerais">
+          <div class="flex flex--col gap--1">
+            <h2 class="text--md weight--semibold" id="titulo-gerais">Fichários gerais</h2>
+            <p class="text--xs text--muted">Suas cartas ficam aqui. Toque no "+" de uma carta na Busca e ela entra no primeiro; depois você informa versão, estado e preço pago.</p>
+          </div>
+          <div class="grade--pastas" id="lista-gerais"></div>
+          <form class="cartao p--4 flex flex--col gap--2 hidden" id="form-geral">
             <label class="text--sm weight--semibold" for="nome-geral">Novo fichário geral</label>
             <span class="text--xs text--muted">Livre: o app não diz o que falta. Dê o nome que quiser (ex.: "Trocas", "Cartas de ouro", "Do meu filho").</span>
             <div class="flex flex--wrap gap--2">
@@ -96,26 +92,47 @@
               <button type="submit" class="botao botao--primario">Criar</button>
             </div>
           </form>
-          <div class="flex flex--col gap--2">
+          <div class="cartao p--4 flex flex--col gap--2 hidden" id="convite-geral">
+            <span class="text--sm weight--semibold">O plano grátis tem um fichário geral</span>
+            <span class="text--sm text--muted">Assine para criar quantos fichários gerais quiser, separar as cartas do jeito que preferir e ter fichários por Pokémon e por coleção.</span>
+            <a href="/assinatura/" class="botao botao--primario self--start">Ver a assinatura</a>
+          </div>
+        </section>
+
+        <section class="flex flex--col gap--3 hidden" id="secao-outros" aria-labelledby="titulo-outros">
+          <div class="flex flex--col gap--1">
+            <h2 class="text--md weight--semibold" id="titulo-outros">Por Pokémon e por coleção</h2>
+            <p class="text--xs text--muted">Mostram sozinhos o que você tem e o que falta. Para completar uma coleção, abra-a em "Coleções" e toque em "Adicionar aos meus fichários".</p>
+          </div>
+          <div class="grade--pastas" id="lista-outros"></div>
+          <div class="cartao p--4 flex flex--col gap--2 hidden" id="novo-fichario">
             <label class="text--sm weight--semibold" for="busca-pokemon">Novo fichário de um Pokémon</label>
             <span class="text--xs text--muted">Reúne todas as cartas dele, de todas as coleções, e mostra o que falta.</span>
             <input class="campo campo--seguro" type="search" id="busca-pokemon" placeholder="Nome ou número da Pokédex (ex.: Charizard, 6)" autocomplete="off">
             <div class="flex flex--col gap--2" id="resultado-pokemon"></div>
           </div>
-          <span class="text--xs text--muted">Quer completar uma coleção? Abra uma em "Coleções" e toque em "Adicionar aos meus fichários".</span>
-        </div>
+        </section>
+
         <div class="cartao p--4 flex flex--col gap--2 hidden" id="convite-assinar">
-          <span class="text--sm weight--semibold">Fichários personalizados são para assinantes</span>
-          <span class="text--sm text--muted">Crie fichários gerais com o nome que quiser, um por Pokémon ou de uma coleção para completar. Os fichários por coleção, na aba "Coleções", continuam liberados.</span>
+          <span class="text--sm weight--semibold">Fichários por Pokémon e por coleção são para assinantes</span>
+          <span class="text--sm text--muted">Escolha um Pokémon ou uma coleção e acompanhe o que tem, o que falta e quanto custa. Na aba "Coleções" você continua vendo todas as coleções.</span>
           <a href="/assinatura/" class="botao botao--primario self--start">Ver a assinatura</a>
         </div>
-        <div class="flex flex--wrap gap--3" id="lista-meus"></div>
+      </div>
+
+      <div class="flex flex--col gap--4 hidden painel--entra" id="aba-colecoes">
+        <div class="flex flex--wrap gap--3 items--center">
+          <input class="campo campo--seguro flex--1 fichario--busca" type="search" id="busca-colecao" placeholder="Buscar coleção ou série (ex.: 151, Scarlet)" autocomplete="off" aria-label="Buscar coleção">
+          <label class="flex items--center gap--2 text--sm nao--encolhe"><input type="checkbox" id="so-comecadas"> Só as que comecei</label>
+        </div>
+        <div class="flex flex--col gap--5" id="lista-colecoes"></div>
+        <p class="text--xs text--muted">Os nomes das coleções e das cartas vêm em inglês, como na fonte dos dados.</p>
       </div>
     </section>
 
     <!-- Uma coleção -->
     <section class="flex flex--col gap--4 hidden" id="tela-colecao">
-      <a href="/fichario/" class="text--sm text--muted self--start" id="voltar-lista">← Todas as coleções</a>
+      <a href="/fichario/?aba=colecoes" class="text--sm text--muted self--start" id="voltar-lista">← Todas as coleções</a>
 
       <div class="cartao p--5 flex flex--col gap--3">
         <div class="flex flex--wrap items--center gap--3">
@@ -156,7 +173,7 @@
         <label class="flex items--center gap--2 text--sm hidden" id="rotulo-principal"><input type="checkbox" id="so-principal"> <span id="texto-principal"></span></label>
       </div>
 
-      <div class="grade--fichario" id="grade-cartas"></div>
+      <div class="grade--tiles" id="grade-cartas"></div>
       <p class="text--xs text--muted" id="nota-precos">Os preços vêm do mercado americano (TCGplayer), em reais pela cotação do dia. O custo para completar usa o preço da versão comum de cada carta que falta, em estado quase perfeito (Near Mint): é uma estimativa, não um orçamento.</p>
     </section>
   </main>

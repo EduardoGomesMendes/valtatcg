@@ -7,6 +7,7 @@ const NS = 'http://www.w3.org/2000/svg';
 
 export const CAMINHOS = {
   mais: ['M12 5v14', 'M5 12h14'],
+  ok: ['M20 6 9 17l-5-5'],
   fechar: ['M18 6 6 18', 'M6 6l12 12'],
   colecao: ['M12 2 2 7l10 5 10-5-10-5z', 'M2 17l10 5 10-5', 'M2 12l10 5 10-5'],
   fichario: ['M4 19.5A2.5 2.5 0 0 1 6.5 17H20', 'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'],

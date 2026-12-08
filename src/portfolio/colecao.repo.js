@@ -87,6 +87,12 @@ export function atualizar(id, usuarioId, { quantidade, variante, condicao, preco
   return obter(id, usuarioId);
 }
 
+/** O item que a pessoa já tem desta carta num fichário (o mais antigo), para o "+" da busca somar em vez de criar outra linha. */
+export function itemDaCartaNoFichario(usuarioId, cartaId, ficharioId) {
+  return db.prepare('SELECT * FROM colecao_item WHERE usuario_id = ? AND carta_id = ? AND fichario_id = ? ORDER BY id LIMIT 1')
+    .get(Number(usuarioId), cartaId, Number(ficharioId)) ?? null;
+}
+
 export function remover(id, usuarioId) {
   db.prepare('DELETE FROM colecao_item WHERE id = ? AND usuario_id = ?').run(Number(id), Number(usuarioId));
 }

@@ -59,18 +59,20 @@ function dataOuNula(valor) {
 }
 
 /**
- * Fichário onde guardar o item: undefined = não veio (não mexe), null = sem fichário, número = um fichário GERAL da própria pessoa.
- * Os de Pokémon e de coleção não recebem cartas à mão: eles mostram sozinhos o que a pessoa tem. Escolher um fichário é
- * de assinante; tirar do fichário (null) é livre. Devolve { status, corpo } em vez de lançar, porque a recusa de
- * quem não assina leva um sinal próprio para a tela.
+ * Fichário onde guardar o item: undefined = não veio (não mexe; no cadastro vale o principal), null ou vazio = o principal,
+ * número = um fichário GERAL da própria pessoa. Os de Pokémon e de coleção não recebem cartas à mão: eles mostram sozinhos
+ * o que a pessoa tem. Escolher OUTRO fichário é de assinante; o principal e o que a carta já tem são livres (quem cancelou
+ * não perde a edição das cartas). Devolve { status, corpo } em vez de lançar, porque a recusa de quem não assina leva um
+ * sinal próprio para a tela.
  */
-function ficharioEscolhido(req, valor, atual = null) {
+function ficharioEscolhido(req, valor, principalId, atual = null) {
   if (valor === undefined) return { valor: undefined };
-  if (valor === null || valor === '') return { valor: null };
-  if (!/^\d{1,12}$/.test(String(valor))) return { status: 400, corpo: { erro: 'fichário inválido' } };
-  if (Number(valor) === atual) return { valor: atual }; // já estava lá (inclusive para quem cancelou depois)
+  if (valor === null || valor === '') return { valor: principalId };
+  if (!/^[0-9]{1,12}$/.test(String(valor))) return { status: 400, corpo: { erro: 'fichário inválido' } };
+  const id = Number(valor);
+  if (id === principalId || id === atual) return { valor: id };
   if (!podeCriarPessoais(req)) return { status: 403, corpo: RECUSA_SO_ASSINANTE };
-  const f = pessoais.obter(valor, req.usuario.id);
+  const f = pessoais.obter(id, req.usuario.id);
   if (!f || f.tipo !== 'geral') return { status: 400, corpo: { erro: 'escolha um dos seus fichários gerais' } };
   return { valor: f.id };
 }
@@ -104,7 +106,7 @@ export function rotasColecao() {
 
   rotas.post('/colecao', async (req, res) => {
     try {
-      const { cartaId, quantidade = 1, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm, ficharioId } = req.body ?? {};
+      const { cartaId, quantidade = 1, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm, ficharioId, somar } = req.body ?? {};
       if (!cartaId) return res.status(400).json({ erro: 'cartaId é obrigatório' });
       // O id vai para a URL da API externa: só o formato dos ids da pokemontcg.io ("swsh4-25", "sv3pt5-173") passa.
       if (typeof cartaId !== 'string' || !/^[A-Za-z0-9.-]{1,40}$/.test(cartaId)) {
@@ -123,9 +125,11 @@ export function rotasColecao() {
         adquiridoEm: dataOuNula(adquiridoEm),
       };
       colecaoRepo.validarQuantidade(dados.quantidade);
-      const destino = ficharioEscolhido(req, ficharioId);
+      // Toda conta tem um fichário principal; a carta vai para ele quando a pessoa não escolhe outro.
+      const principal = pessoais.garantirPrincipal(req.usuario.id);
+      const destino = ficharioEscolhido(req, ficharioId, principal.id);
       if (destino.corpo) return res.status(destino.status).json(destino.corpo);
-      dados.ficharioId = destino.valor ?? null;
+      dados.ficharioId = destino.valor ?? principal.id;
 
       // Garante a carta em cache antes de referenciá-la (colecao_item.carta_id é FK).
       if (!cartasRepo.obter(cartaId)) {
@@ -145,6 +149,13 @@ export function rotasColecao() {
       // para dois pedidos ao mesmo tempo não passarem juntos pelo limite. Se o cadastro falhar, devolve.
       if (req.gratis) cota.reservar(req.usuario.id, dados.quantidade);
       try {
+        // O "+" rápido da busca: se a carta já está nesse fichário, soma uma unidade em vez de abrir outra linha.
+        const existente = somar === true ? colecaoRepo.itemDaCartaNoFichario(req.usuario.id, cartaId, dados.ficharioId) : null;
+        if (existente) {
+          const novaQuantidade = existente.quantidade + dados.quantidade;
+          colecaoRepo.validarQuantidade(novaQuantidade);
+          return res.json({ item: colecaoRepo.atualizar(existente.id, req.usuario.id, { quantidade: novaQuantidade }), somou: true });
+        }
         res.status(201).json({ item: colecaoRepo.adicionar(dados) });
       } catch (erro) {
         if (req.gratis) cota.devolver(req.usuario.id, dados.quantidade);
@@ -160,7 +171,8 @@ export function rotasColecao() {
     try {
       const { quantidade, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm, ficharioId } = req.body ?? {};
       const atual = colecaoRepo.obter(req.params.id, req.usuario.id);
-      const destino = ficharioEscolhido(req, ficharioId, atual?.fichario_id ?? null);
+      const principal = pessoais.garantirPrincipal(req.usuario.id);
+      const destino = ficharioEscolhido(req, ficharioId, principal.id, atual?.fichario_id ?? null);
       if (destino.corpo) return res.status(destino.status).json(destino.corpo);
       const novaQuantidade = quantidade !== undefined ? Number(quantidade) : undefined;
 

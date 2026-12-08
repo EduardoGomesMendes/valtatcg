@@ -96,12 +96,12 @@ ok('sem login, nada de fichário personalizado', (await anonimo.get('/fichario/p
 const { c: ana, id: idAna } = await conta('Ana', 'ana@pessoal.teste', 'anapessoal');
 const { c: bia, id: idBia } = await conta('Bia', 'bia@pessoal.teste', 'biapessoal');
 
-// Plano grátis: vê a lista (vazia) e a busca, mas não cria nada.
+// Plano grátis: vê a lista (só o fichário geral principal, que toda conta ganha sozinha) e a busca, mas não cria nada.
 const vazia = await ana.get('/fichario/pessoais');
-ok('plano grátis vê a lista e é avisada de que não pode criar', vazia.s === 200 && vazia.j.fichariosPessoais.length === 0 && vazia.j.podeCriar === false);
+ok('plano grátis vê a lista e é avisada de que não pode criar', vazia.s === 200 && vazia.j.fichariosPessoais.length === 1 && vazia.j.fichariosPessoais[0].tipo === 'geral' && vazia.j.fichariosPessoais[0].principal === true && vazia.j.podeCriar === false);
 const recusada = await ana.post('/fichario/pessoais', { pokedex: 6 });
 ok('plano grátis não cria fichário personalizado (403, com o aviso de assinatura)', recusada.s === 403 && recusada.j.soAssinante === true, JSON.stringify(recusada.j));
-ok('e nada foi gravado', db.prepare('SELECT COUNT(*) AS n FROM fichario_pessoal').get().n === 0);
+ok('e nada foi gravado além do principal', db.prepare('SELECT COUNT(*) AS n FROM fichario_pessoal').get().n === 1);
 
 ativar(idAna, { dias: 30 });
 ativar(idBia, { dias: 30 });
@@ -154,7 +154,7 @@ ok('a lista mostra o progresso (2 de 3) e que as cartas já foram baixadas', lin
 // Cada um vê só o seu.
 ok('a Bia não vê o fichário da Ana (404)', (await bia.get(`/fichario/pessoais/${idFichario}`)).s === 404);
 ok('a Bia não consegue apagar nem renomear o da Ana', (await bia.del(`/fichario/pessoais/${idFichario}`)).s === 404 && (await bia.patch(`/fichario/pessoais/${idFichario}`, { nome: 'meu' })).s === 404);
-ok('a lista da Bia não tem o da Ana', (await bia.get('/fichario/pessoais')).j.fichariosPessoais.length === 0);
+ok('a lista da Bia não tem o da Ana (só o principal dela)', (await bia.get('/fichario/pessoais')).j.fichariosPessoais.length === 1);
 const daBia = await bia.post('/fichario/pessoais', { pokedex: 6 });
 const abertoBia = await bia.get(`/fichario/pessoais/${daBia.j.fichario.id}`);
 ok('a Bia abre o Charizard dela sem nada marcado (a marcação é de cada conta) e sem nova busca na fonte', abertoBia.j.resumo.tenho === 0 && chamadasCartas === 1);
@@ -167,7 +167,7 @@ ok('renomear sem nome é 400', (await ana.patch(`/fichario/pessoais/${idFichario
 // Quem cancela não perde o que criou: continua vendo, só não muda.
 cancelar(idAna, 'teste', 'humano', { imediato: true });
 const cancelada = await ana.get('/fichario/pessoais');
-ok('quem deixou de assinar continua vendo os fichários que criou', cancelada.s === 200 && cancelada.j.fichariosPessoais.length === 2 && cancelada.j.podeCriar === false);
+ok('quem deixou de assinar continua vendo os fichários que criou', cancelada.s === 200 && cancelada.j.fichariosPessoais.length === 3 && cancelada.j.podeCriar === false);
 ok('e continua abrindo cada um', (await ana.get(`/fichario/pessoais/${idFichario}`)).s === 200);
 ok('mas não cria, não renomeia e não apaga (403)',
   (await ana.post('/fichario/pessoais', { pokedex: 6 })).s === 403
