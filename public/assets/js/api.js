@@ -183,7 +183,7 @@ export function montarCabecalhoLogado(ativo) {
 
   const lista = el('div', 'menu--lista hidden', '');
   lista.id = 'menu-avatar-lista';
-  [['/perfil/', 'Editar perfil'], ['/minha-loja/', 'Minha loja'], ['/meus-eventos/', 'Meus eventos']].forEach(([href, rotulo]) => {
+  [['/perfil/', 'Editar perfil'], ['/minha-loja/', 'Minha loja'], ['/meus-eventos/', 'Meus eventos'], ['/lacrados/', 'Lacrados']].forEach(([href, rotulo]) => {
     const a = el('a', 'menu--item', rotulo);
     a.href = href;
     lista.append(a);

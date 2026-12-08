@@ -10,6 +10,7 @@ import { rotasRedefinicao } from './routes/redefinicao.rotas.js';
 import { rotasCartas } from './routes/cartas.rotas.js';
 import { rotasColecao } from './routes/colecao.rotas.js';
 import { rotasFichario } from './routes/fichario.rotas.js';
+import { rotasLacrados } from './routes/lacrados.rotas.js';
 import { rotasMercado } from './routes/mercado.rotas.js';
 import { rotasAdmin } from './routes/admin.rotas.js';
 import { rotasAssinatura } from './routes/assinatura.rotas.js';
@@ -109,6 +110,7 @@ export function criarServidor() {
   app.use('/api', rotasCartas());
   app.use('/api', rotasColecao());
   app.use('/api', rotasFichario());
+  app.use('/api', rotasLacrados());
   app.use('/api', rotasAdmin());
 
   app.use('/api', (req, res) => res.status(404).json({ erro: 'rota não encontrada' }));

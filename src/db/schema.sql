@@ -357,6 +357,24 @@ CREATE TABLE IF NOT EXISTS pokemon_especie_sync (
   sync_em TEXT NOT NULL
 );
 
+-- Produtos lacrados da pessoa (booster, display, ETB...). Registro manual: nome, tipo, coleção, idioma, quantidade e valores
+-- por unidade em reais. Só assinantes cadastram e mudam; quem deixou de assinar continua vendo o que registrou.
+CREATE TABLE IF NOT EXISTS lacrado (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  nome TEXT NOT NULL,
+  tipo TEXT NOT NULL,                          -- um de TIPOS em src/lacrados/lacrados.repo.js
+  colecao TEXT,                                -- texto livre ("Obsidian Flames"): não depende da lista de coleções estar carregada
+  idioma TEXT NOT NULL DEFAULT 'pt',
+  quantidade INTEGER NOT NULL DEFAULT 1,
+  preco_pago_brl REAL,                         -- por unidade
+  valor_atual_brl REAL,                        -- por unidade, informado pela pessoa
+  comprado_em TEXT,                            -- AAAA-MM-DD
+  observacao TEXT,
+  criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_lacrado_usuario ON lacrado(usuario_id);
+
 -- Painel do mercado (página inicial): preços atuais de cartas raras vindos da TCGdex, que atualiza todo dia
 -- (a pokemontcg.io, nossa fonte da coleção, tem preços com semanas ou meses de atraso e não serve para "em alta").
 -- O id é o da TCGdex ("sv03.5-199"), que NÃO é o da pokemontcg.io ("sv3pt5-199"): são tabelas independentes.

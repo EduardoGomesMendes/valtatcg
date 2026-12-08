@@ -171,6 +171,23 @@ quantas faltam, o custo para completar e o valor do que a pessoa tem.
 - Cada fichário é de uma conta: o de outra pessoa dá 404.
 
 
+## Lacrados (registro de produtos fechados)
+
+Página `/lacrados/` (entrada pelo menu da conta e por um botão na tela do Fichário). Registro MANUAL: nome, tipo
+(booster, display, ETB, bundle, lata, box, deck, outro), coleção em texto livre, idioma, quantidade, preço pago e valor
+atual, os dois POR UNIDADE e em reais, data da compra e observação.
+
+- **Só assinante cadastra, edita e apaga** (403 com `soAssinante`; o administrador também pode). Quem cancela continua
+  VENDO o que registrou. A regra mora no servidor (`src/api/routes/lacrados.rotas.js`); a tela só esconde o botão.
+- Rotas: `GET/POST /lacrados`, `PATCH/DELETE /lacrados/:id`. Tabela `lacrado` (`ON DELETE CASCADE`: apagar a conta apaga
+  o registro). O de outra conta dá 404. Limite de 500 por pessoa. Tudo é validado no servidor (tipo e idioma só da lista,
+  quantidade inteira de 1 a 9999, dinheiro de 0 a 10 milhões arredondado em centavos, data real e não futura).
+- Os totais saem do servidor (`resumir` em `src/lacrados/lacrados.repo.js`): investido = preço pago × quantidade; valor
+  atual = valor × quantidade; a diferença compara SÓ os produtos que têm os dois números. Produto sem um deles é contado
+  à parte e a tela avisa: nunca vira zero escondido (parece lucro ou prejuízo que não existe).
+- NÃO entra no valor total da coleção de cartas, de propósito (a tela diz isso). Não há preço automático: não existe fonte
+  gratuita de preço de lacrado (o catálogo da Jornada Games, quando for retomado, é o caminho provável).
+
 ## Painel do mercado (página inicial, aberto a visitantes)
 
 Seção "O mercado hoje" na home, com quatro abas: **Em alta**, **Em queda**, **Mais valiosas** e **Mais adicionadas**.

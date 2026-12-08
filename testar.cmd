@@ -86,6 +86,9 @@ echo.
 echo  --- fichario personalizado ---
 node testes/fichario-pessoal.teste.js
 echo.
+echo  --- lacrados ---
+node testes/lacrados.teste.js
+echo.
 echo  --- mercado ---
 node testes/mercado.teste.js
 echo.
