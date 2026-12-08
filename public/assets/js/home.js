@@ -1,4 +1,5 @@
 import { el, mostrarLinkDoForum } from './api.js';
+import { bloquearPremium } from './premium.js';
 
 /*
   Painel do mercado: aberto a qualquer visitante. Tudo entra por textContent (nome de carta nunca vira HTML) e some
@@ -98,14 +99,17 @@ try {
     cta.textContent = 'Ir para minha coleção';
 
     mostrarLinkDoForum();
+    const topoForum = document.getElementById('topo-forum');
+    if (topoForum && !estado.usuario?.premium) bloquearPremium(topoForum);
     document.querySelector('.home--selos')?.append(el('span', 'home--selo', 'Fórum'));
 
     const cartao = el('div', 'cartao home--passo flex flex--col', '');
     cartao.append(el('h3', 'text--md weight--semibold', 'Fórum dos colecionadores'));
-    cartao.append(el('p', 'text--sm text--muted', 'Tire dúvidas, compare preços e troque dicas sobre cartas com outras pessoas. Para quem tem conta, sem custo.'));
+    cartao.append(el('p', 'text--sm text--muted', 'Tire dúvidas, compare preços e troque dicas sobre cartas com outras pessoas. Exclusivo para assinantes Premium.'));
     const entrar = el('a', 'botao botao--secundario botao--pequeno self--start', 'Entrar no fórum');
     entrar.href = '/forum/';
     cartao.append(entrar);
+    if (!estado.usuario?.premium) bloquearPremium(entrar);
     document.getElementById('grade-recursos')?.append(cartao);
   }
 } catch {

@@ -22,6 +22,9 @@ function imagemDaCarta(src, alt) {
   return img;
 }
 
+/** Quanto o estado de conservação pesa: 0 = perfeita (verde) ... 4 = danificada (vermelho). Define a cor do selo do cartão. */
+const NIVEL_DO_ESTADO = { Mint: 0, 'Near Mint': 0, 'Lightly Played': 1, 'Moderately Played': 2, 'Heavily Played': 3, Damaged: 4 };
+
 /** "+3,2%" em verde ou vermelho; sem histórico, nada (o espaço fica para o preço). */
 export function chipDeVariacao(variacao) {
   const pct = variacao?.percentual;
@@ -38,7 +41,8 @@ export function chipDeVariacao(variacao) {
  * @param {string} [o.meta]        "Conjunto · #25"
  * @param {string} [o.preco]       preço já formatado
  * @param {object} [o.variacao]    { percentual, desde }
- * @param {string} [o.detalhe]     segunda linha pequena (versão · estado)
+ * @param {string} [o.detalhe]     segunda linha pequena (a versão)
+ * @param {string} [o.estado]      estado de conservação ("Near Mint"): selo pequeno, de verde a vermelho conforme o dano
  * @param {string} [o.selo]        selo no canto da imagem ("×2")
  * @param {boolean} [o.seloOk]     selo em verde ("✓ tenho")
  * @param {boolean} [o.esmaecida]  carta que a pessoa não tem (fichário de coleção)
@@ -85,6 +89,12 @@ export function criarTile(o) {
   corpo.append(el('span', 'tile--nome', o.nome));
   if (o.meta) corpo.append(el('span', 'tile--meta', o.meta));
   if (o.detalhe) corpo.append(el('span', 'tile--meta', o.detalhe));
+  if (o.estado) {
+    const nivel = NIVEL_DO_ESTADO[o.estado];
+    const chipEstado = el('span', `tile--estado${nivel === undefined ? '' : ` tile--estado--${nivel}`}`, o.estado);
+    chipEstado.title = `Estado de conservação: ${o.estado}`;
+    corpo.append(chipEstado);
+  }
   const linha = el('div', 'tile--linha', '');
   if (o.preco) linha.append(el('span', 'tile--preco', o.preco));
   const chip = chipDeVariacao(o.variacao);

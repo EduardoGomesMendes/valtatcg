@@ -4,6 +4,7 @@ import { carregarEstados, carregarFicharios, FICHARIOS, rotuloDaVariante } from 
 import { criarTile } from './tile.js';
 import { criarPasta } from './capa-fichario.js';
 import { abrirFolhaDoItem } from './folha-carta.js';
+import { bloquearCartao, bloquearPremium } from './premium.js';
 
 /*
   Fichário: a aba das cartas da pessoa.
@@ -139,14 +140,19 @@ function desenharMeus(resposta) {
   // O principal vem primeiro (a lista do servidor vem do mais novo para o mais antigo).
   [...gerais].sort((a, b) => (b.id === resposta.principalId) - (a.id === resposta.principalId) || a.id - b.id)
     .forEach((f) => $gerais.append(criarPasta(f)));
-  // Quem está no plano grátis tem um geral só: em vez do formulário, o convite.
-  document.getElementById('form-geral').classList.toggle('hidden', !podeCriar);
+  // Quem está no plano grátis tem um geral só: o formulário de novos fica à vista, escuro e com o selo Premium, e o convite
+  // logo abaixo leva à assinatura. (O servidor recusa de qualquer jeito.)
+  document.getElementById('form-geral').classList.remove('hidden');
   document.getElementById('convite-geral').classList.toggle('hidden', podeCriar);
 
-  // Pokémon e coleção: a seção existe para quem pode criar ou já tem algum (quem cancelou continua vendo o que criou).
-  document.getElementById('secao-outros').classList.toggle('hidden', !podeCriar && !outros.length);
+  // Pokémon e coleção: a seção sempre aparece (para o grátis, escura e com o selo Premium).
+  document.getElementById('secao-outros').classList.remove('hidden');
   document.getElementById('convite-assinar').classList.toggle('hidden', podeCriar);
-  document.getElementById('novo-fichario').classList.toggle('hidden', !podeCriar);
+  document.getElementById('novo-fichario').classList.remove('hidden');
+  if (!podeCriar) {
+    bloquearCartao(document.getElementById('form-geral'));
+    bloquearCartao(document.getElementById('novo-fichario'));
+  }
   const $outros = document.getElementById('lista-outros');
   limpar($outros);
   outros.forEach((f) => $outros.append(criarPasta(f)));
@@ -304,12 +310,13 @@ function desenharFicha(carta) {
 
 /** Cartão de uma carta que a pessoa tem no fichário geral: o toque abre a folha com as especificações. */
 function desenharItemDoGeral(item) {
-  const detalhe = [item.variante ? rotuloDaVariante(item.variante) : null, item.condicao].filter(Boolean).join(' · ');
+  const detalhe = item.variante ? rotuloDaVariante(item.variante) : null;
   return criarTile({
     imagem: item.imagem_pequena,
     nome: item.nome,
     meta: [item.set_nome, item.numero ? `#${item.numero}` : null].filter(Boolean).join(' · '),
-    detalhe: detalhe || null,
+    detalhe,
+    estado: item.condicao || null,
     preco: preco(item.preco_estimado_usd ?? item.preco_mercado_usd),
     variacao: item.variacao ? { percentual: item.variacao.percentual, desde: item.variacao.desde } : null,
     selo: item.quantidade > 1 ? `×${item.quantidade}` : null,
@@ -572,8 +579,11 @@ async function ligarAdicionarAosMeus() {
     $botao.addEventListener('click', () => { window.location.href = `/fichario/?meu=${encodeURIComponent(jaTem.id)}`; });
     return;
   }
-  if (!lista.podeCriar) return;
   $botao.classList.remove('hidden');
+  if (!lista.podeCriar) {
+    bloquearPremium($botao);
+    return;
+  }
   $botao.addEventListener('click', async () => {
     $botao.disabled = true;
     avisar($avisoColecao, null);

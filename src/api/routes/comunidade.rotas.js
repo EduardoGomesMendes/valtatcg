@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as forum from '../../comunidade/forum.repo.js';
+import { exigirPremium } from '../premium.js';
 import * as eventos from '../../comunidade/eventos.repo.js';
 import * as usuarios from '../../auth/usuarios.repo.js';
 import { UFS } from '../../lojas/regioes.js';
@@ -38,6 +39,9 @@ export function rotasEventosPublicos() {
  */
 export function rotasComunidade() {
   const rotas = Router();
+
+  // O fórum é Premium: quem está no plano grátis vê o atalho escuro na tela, mas a API recusa (leitura inclusive).
+  rotas.use('/forum', exigirPremium);
 
   /* ---------------- fórum ---------------- */
 

@@ -58,6 +58,7 @@ async function carregar() {
 
     // Formulário de assinar só faz sentido para quem não está com ela ativa.
     $cartaoAssinar.classList.toggle('hidden', situacao.status === 'ativa');
+    document.getElementById('link-assinar-premium').classList.toggle('hidden', situacao.status === 'ativa');
     document.getElementById('cartao-planos').classList.toggle('hidden', situacao.status === 'ativa');
     $cartaoCancelar.classList.toggle('hidden', situacao.status !== 'ativa');
 

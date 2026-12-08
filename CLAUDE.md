@@ -210,6 +210,24 @@ quantas faltam, o custo para completar e o valor do que a pessoa tem.
   diária do histórico continuam). Para voltar: recolocar `<section id="valorizacao">` + o script (commit `3eae222`).
 
 
+### Premium: fórum e atalhos exclusivos (2026-12-08)
+
+- **Premium = assinante ou admin** (`ehPremium` / `exigirPremium` em `src/api/premium.js`; `GET /estado` devolve `usuario.premium`).
+  É premium: **fórum** (página e API, leitura inclusive: 403 `soAssinante`; a página redireciona para `/assinatura/`),
+  **fichários além do principal** (geral extra, de Pokémon e de coleção) e **lacrados**. Quem cancela perde o fórum.
+- **O grátis vê tudo isso, só que escuro, sem clique e com o selo dourado "Premium" ao lado** (`public/assets/js/premium.js`:
+  `criarSelo`, `bloquearPremium` para link/botão, `bloquearCartao` para formulário/bloco, `aplicarPlano`). `prepararCabecalho`
+  aplica o plano em toda página logada; o plano fica em `sessionStorage` (`rapido:plano`) para a barra já nascer certa.
+  **Atalho premium novo?** Basta o link ser `a[href="/forum/"]`/`/lacrados/` ou ter `data-premium`; senão chame `bloquearPremium`.
+  O visual é só aparência: quem barra de verdade é o servidor.
+- **Barra de baixo (celular):** para o grátis a aba **Fórum** vira **Premium** (`ATALHO_PREMIUM` em `atalhos.js`; letra e ícone
+  dourados, `--color-premium`), que leva a `/assinatura/` (benefícios + "Quero ser Premium" + formulário de assinar). No topo
+  do desktop o Fórum fica escuro com o selo. O HTML estático da barra (`gerar-barra.mjs`) continua com o Fórum: o JavaScript troca.
+- **Estado da carta no fichário:** `tile.js` mostra `o.estado` como selo pequeno (10 px) colorido pelo dano:
+  Mint/Near Mint verde → Lightly lima → Moderately âmbar → Heavily laranja → Damaged vermelho (`--color-estado-0..4`).
+- Testes: `testes/premium.teste.js`. **Atenção aos Termos (seção 5/8) e à página inicial se descreverem o fórum como livre
+  para quem tem conta** — o texto legal não foi alterado.
+
 ## Lacrados (registro de produtos fechados)
 
 Página `/lacrados/` (entrada pelo menu da conta e por um botão na tela do Fichário). Registro MANUAL: nome, tipo

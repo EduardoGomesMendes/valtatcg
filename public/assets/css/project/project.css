@@ -43,6 +43,16 @@
   /* --- Cartas em grade: véu sobre a imagem (selos, fundo da folha) --- */
   --color-veu: rgba(0, 0, 0, 0.62);
 
+  /* --- Premium: dourado chamativo, igual em tudo que é só de assinante (aba, selo, destaque) --- */
+  --color-premium: #ffb81c;
+
+  /* --- Estado de conservação da carta: do verde (perfeita) ao vermelho (danificada), conforme o dano --- */
+  --color-estado-0: #3ddc84;
+  --color-estado-1: #a6dc3d;
+  --color-estado-2: #e2b93b;
+  --color-estado-3: #f0883e;
+  --color-estado-4: #f2555a;
+
   /* --- Tipografia --- */
   --font-family-display: 'Sora', 'Outfit', sans-serif;
   --font-family-base: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -838,6 +848,9 @@ html.abertura.abertura--saindo::after { opacity: 0; }
     text-decoration: none;
   }
   .barra--item--ativo { color: var(--color-primary); background-color: var(--color-primary-light); }
+  /* A aba "Premium" (no lugar do Fórum para quem não assina): letra e ícone dourados, sempre chamando. */
+  .barra--item--premium, .barra--item--premium.barra--item--ativo { color: var(--color-premium); font-weight: var(--font-weight-bold); }
+  .barra--item--premium.barra--item--ativo { background-color: var(--color-surface-alt); }
 }
 
 /* Fechamento da página: centralizado, como o cartão do plano logo acima */
@@ -1351,3 +1364,56 @@ dialog.folha::backdrop { background-color: var(--color-veu); animation: folha-fu
 #resultados { transition: opacity 0.2s ease; }
 .resultados--carregando { opacity: 0.45; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { #resultados { transition: none; } }
+
+/* --- Premium: o que é só de assinante aparece para todos, mas escuro, sem clique e com o selo dourado ao lado --- */
+.selo--premium {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-left: var(--space-2);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-premium);
+  color: var(--color-text-invert);
+  font-size: 10px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.premium--bloqueado {
+  opacity: 0.4;
+  filter: grayscale(0.7) brightness(0.8);
+  cursor: not-allowed;
+  pointer-events: none;
+  user-select: none;
+}
+/* Quando o bloqueado e o selo dividem uma linha (menu, topo), ficam juntos e não quebram. */
+.premium--par { display: inline-flex; align-items: center; flex: none; white-space: nowrap; }
+.menu--item.premium--par { display: flex; }
+
+/* Estado de conservação no cartão: letra pequena, cor conforme o dano (0 = perfeita ... 4 = danificada). */
+.tile--estado {
+  align-self: flex-start;
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+.tile--estado--0 { color: var(--color-estado-0); }
+.tile--estado--1 { color: var(--color-estado-1); }
+.tile--estado--2 { color: var(--color-estado-2); }
+.tile--estado--3 { color: var(--color-estado-3); }
+.tile--estado--4 { color: var(--color-estado-4); }
+
+/* Cartão Premium bloqueado: o selo fica no canto, fora da parte que escurece. */
+.premium--envoltorio { position: relative; }
+.selo--canto { position: absolute; top: var(--space-3); right: var(--space-3); margin: 0; }

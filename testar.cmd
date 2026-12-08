@@ -89,6 +89,9 @@ echo.
 echo  --- fichario geral e de colecao ---
 node testes/fichario-geral.teste.js
 echo.
+echo  --- premium ---
+node testes/premium.teste.js
+echo.
 echo  --- lacrados ---
 node testes/lacrados.teste.js
 echo.

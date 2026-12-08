@@ -8,6 +8,7 @@
 import { icone } from './icones.js';
 import { ATALHOS } from './atalhos.js';
 import { atualizarBotoesDeInstalar } from './app-instalavel.js';
+import { aplicarPlano, aplicarPlanoGuardado } from './premium.js';
 
 const PUBLICAS = ['/entrar/'];
 
@@ -403,6 +404,7 @@ export async function prepararCabecalho() {
   ligarPrecarga();
   // O menu de baixo não depende de nada do servidor: aparece junto com a página (sem sumir e voltar a cada troca).
   montarBarraInferior();
+  aplicarPlanoGuardado();
 
   let estado;
   try {
@@ -421,6 +423,7 @@ export async function prepararCabecalho() {
   );
 
   adicionarItensDoMenuMovel(estado.usuario);
+  if (estado.usuario) aplicarPlano(estado.usuario.premium === true);
 
   if (estado.usuario?.admin) {
     document.getElementById('link-admin')?.classList.remove('hidden');

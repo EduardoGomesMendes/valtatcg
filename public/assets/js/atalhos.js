@@ -10,3 +10,6 @@ export const ATALHOS = [
   { href: '/eventos/', rotulo: 'Eventos', icone: 'eventos', rotas: ['/eventos/', '/meus-eventos/'] },
   { href: '/forum/', rotulo: 'Fórum', icone: 'forum', rotas: ['/forum/'] },
 ];
+
+/** Para quem não assina, esta aba toma o lugar do Fórum: leva à página do plano (benefícios e botão de assinar). */
+export const ATALHO_PREMIUM = { href: '/assinatura/', rotulo: 'Premium', icone: 'premium', rotas: ['/assinatura/'] };

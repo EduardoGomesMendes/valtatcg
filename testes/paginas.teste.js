@@ -9,6 +9,7 @@ process.env.PORT = '0';
 const { db } = await import('../src/db/index.js');
 const { criarServidor } = await import('../src/api/servidor.js');
 const usuarios = await import('../src/auth/usuarios.repo.js');
+const { ativar } = await import('../src/assinaturas/assinaturas.repo.js');
 
 let falhas = 0;
 function ok(nome, condicao, detalhe = '') {
@@ -42,6 +43,7 @@ ok('a API do fórum recusa visitante', (await buscar('/api/forum/categorias')).s
 
 /* ---------- logado ---------- */
 const u = usuarios.criar({ nome: 'Ana', email: 'ana@teste.local', usuario: 'ana_cards', senha: 'Senha1234', nascimento: '1990-01-01', aceiteTermos: true });
+ativar(u.id, { dias: 30 }); // o fórum é Premium
 const token = usuarios.abrirSessao(u.id);
 const cookie = `valtatcg_sessao=${encodeURIComponent(token)}`;
 

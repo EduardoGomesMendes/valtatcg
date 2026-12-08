@@ -20,6 +20,7 @@ import { rotasResponsavel } from './routes/responsavel.rotas.js';
 import { rotasDenuncias } from './routes/denuncias.rotas.js';
 import { rotasLojasPublicas, rotasMinhaLoja } from './routes/lojas.rotas.js';
 import { rotasEventosPublicos, rotasComunidade } from './routes/comunidade.rotas.js';
+import { ehPremium } from './premium.js';
 
 const log = criarLog('api');
 
@@ -128,6 +129,8 @@ export function criarServidor() {
     if (!/^\/+forum(\/|$)/i.test(caminho)) return next();
     return identificar(req, res, () => {
       if (!req.usuario) return res.redirect(302, `/entrar/?destino=${encodeURIComponent(req.originalUrl)}`);
+      // Fórum é Premium: quem não assina vai para a página que mostra o que o plano tem.
+      if (!ehPremium(req.usuario)) return res.redirect(302, '/assinatura/');
       res.setHeader('Cache-Control', 'private, no-store');
       return next();
     });

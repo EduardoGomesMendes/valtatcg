@@ -4,6 +4,7 @@ import { resumoParaModerador } from '../../comunidade/moderacao.js';
 import * as usuarios from '../../auth/usuarios.repo.js';
 import { resumoDeRevisoes } from '../../lojas/lojas.repo.js';
 import { faixaEtaria } from '../../seguranca/idade.js';
+import { ehPremium } from '../premium.js';
 import {
   gravarCookieSessao, apagarCookieSessao,
   registrarFalhaDeLogin, loginBloqueado, limparFalhas,
@@ -19,6 +20,8 @@ export function rotasAcesso() {
       usuario: req.usuario ? {
         ...req.usuario,
         faixa: faixaEtaria(req.usuario.nascimento),
+        // Premium = assinante (ou admin): as telas mostram o resto escuro, mas quem barra de verdade é o servidor.
+        premium: ehPremium(req.usuario),
         // Só para o moderador: o aviso fixo no topo das páginas (denúncias abertas, urgentes, tentativas graves).
         ...(req.usuario.admin ? { moderacao: { ...resumoParaModerador(), ...resumoDeRevisoes() } } : {}),
       } : null,

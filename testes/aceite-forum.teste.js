@@ -12,6 +12,7 @@ const { config } = await import('../src/config.js');
 const { criarServidor } = await import('../src/api/servidor.js');
 const { caixaDeSaida } = await import('../src/email/enviador.js');
 const forum = await import('../src/comunidade/forum.repo.js');
+const { ativar } = await import('../src/assinaturas/assinaturas.repo.js');
 
 let falhas = 0;
 function ok(nome, condicao, detalhe = '') {
@@ -44,6 +45,7 @@ async function conta(nome, email, usuario, nascimento = '1990-03-15') {
   await c.post('/cadastro', { nome, email, usuario, nascimento, aceiteTermos: true });
   const token = /confirmar\/\?t=([\w-]+)/.exec(caixaDeSaida.at(-1).texto)[1];
   const f = await c.post('/cadastro/concluir', { token, senha: 'Senha1234' });
+  ativar(f.j.usuario.id, { dias: 30 }); // o fórum é Premium: estas contas assinam para testar o aceite
   return { c, id: f.j.usuario.id };
 }
 const V = forum.VERSAO_REGRAS;
