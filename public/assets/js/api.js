@@ -279,7 +279,8 @@ function inicializarMenuAvatar() {
 }
 
 const ATALHOS = [
-  { href: '/colecao/', rotulo: 'Coleção', icone: 'colecao', rotas: ['/colecao/', '/carta/', '/fichario/'] },
+  { href: '/colecao/', rotulo: 'Coleção', icone: 'colecao', rotas: ['/colecao/', '/carta/'] },
+  { href: '/fichario/', rotulo: 'Fichário', icone: 'fichario', rotas: ['/fichario/'] },
   { href: '/buscar/', rotulo: 'Buscar', icone: 'buscar', rotas: ['/buscar/'] },
   { href: '/lojas/', rotulo: 'Lojas', icone: 'lojas', rotas: ['/lojas/', '/minha-loja/'] },
   { href: '/eventos/', rotulo: 'Eventos', icone: 'eventos', rotas: ['/eventos/', '/meus-eventos/'] },
