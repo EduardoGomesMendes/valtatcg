@@ -2,20 +2,48 @@ import { db, agora } from '../db/index.js';
 
 /** O repositório do painel do mercado: a única parte que fala com o banco. */
 
-export function salvar({ id, nome, colecao, numero, raridade, imagem, precoUsd, tcgAtualizadoEm, media7, media30, cmAtualizadoEm }) {
+export function salvar({ id, nome, colecao, numero, raridade, imagem, precoUsd, tcgAtualizadoEm, media1, media7, media30, cmAtualizadoEm }) {
   db.prepare(`
     INSERT INTO mercado_carta (id, nome, colecao, numero, raridade, imagem, preco_usd, tcg_atualizado_em,
-                               cm_media7_eur, cm_media30_eur, cm_atualizado_em, consultado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               cm_media1_eur, cm_media7_eur, cm_media30_eur, cm_atualizado_em, consultado_em)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       nome = excluded.nome, colecao = excluded.colecao, numero = excluded.numero, raridade = excluded.raridade,
       imagem = excluded.imagem, preco_usd = excluded.preco_usd, tcg_atualizado_em = excluded.tcg_atualizado_em,
-      cm_media7_eur = excluded.cm_media7_eur, cm_media30_eur = excluded.cm_media30_eur,
+      cm_media1_eur = excluded.cm_media1_eur, cm_media7_eur = excluded.cm_media7_eur, cm_media30_eur = excluded.cm_media30_eur,
       cm_atualizado_em = excluded.cm_atualizado_em, consultado_em = excluded.consultado_em
   `).run(
     id, nome, colecao ?? null, numero ?? null, raridade ?? null, imagem ?? null, precoUsd ?? null,
-    tcgAtualizadoEm ?? null, media7 ?? null, media30 ?? null, cmAtualizadoEm ?? null, agora(),
+    tcgAtualizadoEm ?? null, media1 ?? null, media7 ?? null, media30 ?? null, cmAtualizadoEm ?? null, agora(),
   );
+  // Um preço por carta por dia: é o que permite comparar "hoje" com "30 dias atrás" (a fonte só entrega médias de até 30 dias).
+  if (typeof precoUsd === 'number' && precoUsd > 0) {
+    db.prepare("INSERT INTO mercado_historico (id, data, preco_usd) VALUES (?, date('now'), ?) ON CONFLICT(id, data) DO UPDATE SET preco_usd = excluded.preco_usd")
+      .run(id, precoUsd);
+  }
+}
+
+/** O histórico diário das cartas acompanhadas (dos últimos `dias` dias), agrupado por carta: Map id → [{ data, preco_usd }] em ordem. */
+export function historicoPorCarta(dias = 45) {
+  const mapa = new Map();
+  const linhas = db.prepare("SELECT id, data, preco_usd FROM mercado_historico WHERE data >= date('now', ?) ORDER BY id, data")
+    .all(`-${Number(dias)} days`);
+  for (const l of linhas) {
+    if (!mapa.has(l.id)) mapa.set(l.id, []);
+    mapa.get(l.id).push({ data: l.data, preco_usd: l.preco_usd });
+  }
+  return mapa;
+}
+
+/** Quantos dias de histórico o painel já tem (do primeiro registro até hoje): é o que diz se o período de 30 dias já é confiável. */
+export function diasDeHistorico() {
+  const r = db.prepare("SELECT CAST(julianday('now') - julianday(MIN(data)) AS INTEGER) AS dias FROM mercado_historico").get();
+  return r.dias ?? 0;
+}
+
+/** Apaga o histórico mais velho que o necessário (a tabela cresce um registro por carta por dia). */
+export function limparHistorico(dias = 120) {
+  db.prepare("DELETE FROM mercado_historico WHERE data < date('now', ?)").run(`-${Number(dias)} days`);
 }
 
 /**

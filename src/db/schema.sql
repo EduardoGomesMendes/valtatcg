@@ -393,3 +393,12 @@ CREATE TABLE IF NOT EXISTS mercado_carta (
   consultado_em TEXT NOT NULL        -- quando NÓS fomos buscar
 );
 CREATE INDEX IF NOT EXISTS idx_mercado_carta_consulta ON mercado_carta(consultado_em);
+
+-- Um preço (TCGplayer, US$) por carta por dia, guardado pelo job do mercado. A fonte só entrega médias de até 30 dias,
+-- então "quanto valorizou em 30 dias" só existe comparando com o que NÓS guardamos há 30 dias.
+CREATE TABLE IF NOT EXISTS mercado_historico (
+  id TEXT NOT NULL,
+  data TEXT NOT NULL,                -- AAAA-MM-DD (UTC)
+  preco_usd REAL NOT NULL,
+  PRIMARY KEY (id, data)
+);

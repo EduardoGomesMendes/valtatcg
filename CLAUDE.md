@@ -209,6 +209,14 @@ Seção "O mercado hoje" na home, com quatro abas: **Em alta**, **Em queda**, **
 - A rota `GET /api/mercado/painel` é pública (antes do `exigirLogin`), com `Cache-Control: public, max-age=300`. As imagens vêm de
   `assets.tcgdex.net` (liberado no CSP). A home some com o painel inteiro se a API falhar ou não houver nada.
 - O painel diz de onde vêm os dados e que são movimentos de mercado, não recomendação de compra ou venda.
+- **Ranking "Cartas que mais valorizaram" (fim da tela Coleção, 2026-12-07):** `GET /api/mercado/valorizacao?periodo=1d|7d|30d`
+  (pública, cache 5 min; `public/assets/js/valorizacao.js`). É o mercado todo (as cartas acompanhadas em `mercado_carta`),
+  não só as da pessoa. Cada período diz o que mede (`PERIODOS` em `src/mercado/ranking.js`, que o servidor devolve):
+  **24 h** = média de 1 dia contra a de 7 (Cardmarket, piso € 10, porque a média de um dia vem de poucas vendas);
+  **7 dias** = média de 7 contra a de 30 (a mesma conta do "Em alta"); **30 dias** = preço de hoje contra o de 30 dias
+  atrás no TCGplayer, pelo histórico DIÁRIO que o job guarda em `mercado_historico` (a fonte só dá médias de até 30 dias).
+  Enquanto o histórico não cobre 30 dias a resposta diz `juntandoDados: true` (e quantos dias já tem) em vez de listar uma
+  conta que não é de 30 dias. Só entra carta com dado fresco (até 4 dias), que subiu pelo menos 3% e acima do piso.
 
 ## Gráfico interativo da coleção
 

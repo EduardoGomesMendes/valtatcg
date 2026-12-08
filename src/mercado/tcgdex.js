@@ -61,12 +61,15 @@ export function extrairPrecos(carta) {
   }
 
   const cm = carta?.pricing?.cardmarket ?? {};
+  let media1 = null;
   let media7 = null;
   let media30 = null;
   for (const sufixo of ['', '-holo']) {
     if (positivo(cm[`avg7${sufixo}`]) && positivo(cm[`avg30${sufixo}`])) {
       media7 = cm[`avg7${sufixo}`];
       media30 = cm[`avg30${sufixo}`];
+      // A média de 1 dia é do mesmo par: vem null se a fonte não tem venda no dia (o período de 24 h então pula a carta).
+      media1 = positivo(cm[`avg1${sufixo}`]) ? cm[`avg1${sufixo}`] : null;
       break;
     }
   }
@@ -74,6 +77,7 @@ export function extrairPrecos(carta) {
   return {
     precoUsd,
     tcgAtualizadoEm: typeof tcg.updated === 'string' ? tcg.updated : null,
+    media1,
     media7,
     media30,
     cmAtualizadoEm: typeof cm.updated === 'string' ? cm.updated : null,

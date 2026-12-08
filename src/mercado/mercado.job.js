@@ -73,6 +73,7 @@ export async function atualizarMercado({ pausaMs = PAUSA_MS, simultaneas = SIMUL
     await Promise.all(Array.from({ length: simultaneas }, trabalhador));
 
     if (seguidas >= FALHAS_SEGUIDAS_PARA_DESISTIR) log.warn('a fonte parece fora do ar: parei por hoje, retomo na próxima rodada');
+    repo.limparHistorico();
     log.info(`painel do mercado: ${atualizadas} carta(s) atualizada(s), ${falhas} falha(s)`);
     return { atualizadas, falhas };
   } finally {

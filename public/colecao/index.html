@@ -110,6 +110,22 @@
       </div>
     </section>
 
+    <!-- Mercado inteiro (não só as cartas da pessoa): as que mais valorizaram no período escolhido -->
+    <section class="flex flex--col gap--3" id="valorizacao" aria-labelledby="titulo-valorizacao">
+      <div class="flex flex--col gap--1">
+        <h2 class="text--md weight--semibold" id="titulo-valorizacao">Cartas que mais valorizaram</h2>
+        <p class="text--xs text--muted">No mercado todo, não só nas suas cartas. Escolha o período.</p>
+      </div>
+      <div class="flex gap--2" role="group" aria-label="Período" id="valorizacao-periodos">
+        <button type="button" class="botao botao--secundario botao--pequeno" data-periodo="1d">24 horas</button>
+        <button type="button" class="botao botao--primario botao--pequeno" data-periodo="7d">7 dias</button>
+        <button type="button" class="botao botao--secundario botao--pequeno" data-periodo="30d">30 dias</button>
+      </div>
+      <p class="text--xs text--muted" id="valorizacao-base"></p>
+      <div class="grade--painel" id="valorizacao-lista"></div>
+      <p class="text--xs text--muted" id="valorizacao-nota"></p>
+    </section>
+
     <section class="flex flex--col gap--2" aria-label="Sobre os valores">
       <p class="hidden text--xs text--muted" id="legenda-grafico"></p>
       <p class="text--xs text--muted" id="nota-cambio"></p>
@@ -134,5 +150,6 @@
   </nav>
   <!-- barra-inferior:fim -->
   <script type="module" src="../assets/js/colecao.js"></script>
+  <script type="module" src="../assets/js/valorizacao.js"></script>
 </body>
 </html>

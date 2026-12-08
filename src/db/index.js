@@ -45,6 +45,8 @@ function adicionarColunaSeFaltando(tabela, coluna, definicao) {
 
 // Custo pago em reais: o que a pessoa realmente pagou, sem variar com o dólar. Itens antigos seguem em preco_pago_usd.
 adicionarColunaSeFaltando('colecao_item', 'preco_pago_brl', 'REAL');
+// Média de 1 dia do Cardmarket (o período de 24 h do ranking de valorização).
+adicionarColunaSeFaltando('mercado_carta', 'cm_media1_eur', 'REAL');
 adicionarColunaSeFaltando('usuarios', 'admin', 'INTEGER NOT NULL DEFAULT 0');
 adicionarColunaSeFaltando('usuarios', 'assinatura_status', "TEXT NOT NULL DEFAULT 'teste'");
 adicionarColunaSeFaltando('usuarios', 'teste_termina_em', 'TEXT');
