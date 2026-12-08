@@ -67,17 +67,41 @@
         <p class="text--sm text--muted">Escolha uma coleção e veja quais cartas você já tem, o que falta e quanto custa para completar.</p>
       </div>
       <p class="hidden" id="aviso-lista"></p>
-      <div class="flex flex--wrap gap--3 items--center">
-        <input class="campo campo--seguro flex--1 fichario--busca" type="search" id="busca-colecao" placeholder="Buscar coleção ou série (ex.: 151, Scarlet)" autocomplete="off" aria-label="Buscar coleção">
-        <label class="flex items--center gap--2 text--sm nao--encolhe"><input type="checkbox" id="so-comecadas"> Só as que comecei</label>
+      <div class="flex gap--2" role="group" aria-label="Tipo de fichário" id="abas-fichario">
+        <button type="button" class="botao botao--primario botao--pequeno" data-aba="colecoes">Coleções</button>
+        <button type="button" class="botao botao--secundario botao--pequeno" data-aba="meus">Meus fichários</button>
       </div>
-      <div class="flex flex--col gap--5" id="lista-colecoes"></div>
-      <p class="text--xs text--muted">Os nomes das coleções e das cartas vêm em inglês, como na fonte dos dados.</p>
+
+      <div class="flex flex--col gap--4" id="aba-colecoes">
+        <div class="flex flex--wrap gap--3 items--center">
+          <input class="campo campo--seguro flex--1 fichario--busca" type="search" id="busca-colecao" placeholder="Buscar coleção ou série (ex.: 151, Scarlet)" autocomplete="off" aria-label="Buscar coleção">
+          <label class="flex items--center gap--2 text--sm nao--encolhe"><input type="checkbox" id="so-comecadas"> Só as que comecei</label>
+        </div>
+        <div class="flex flex--col gap--5" id="lista-colecoes"></div>
+        <p class="text--xs text--muted">Os nomes das coleções e das cartas vêm em inglês, como na fonte dos dados.</p>
+      </div>
+
+      <!-- Fichários personalizados: criar é para assinantes; quem não assina vê o convite -->
+      <div class="flex flex--col gap--4 hidden" id="aba-meus">
+        <p class="text--sm text--muted">Um fichário por Pokémon: o app reúne todas as cartas dele, de todas as coleções, e você acompanha o que tem, o que falta e quanto custa.</p>
+        <p class="hidden" id="aviso-meus"></p>
+        <div class="cartao p--4 flex flex--col gap--3 hidden" id="novo-fichario">
+          <label class="text--sm weight--semibold" for="busca-pokemon">Novo fichário: qual Pokémon?</label>
+          <input class="campo campo--seguro" type="search" id="busca-pokemon" placeholder="Nome ou número da Pokédex (ex.: Charizard, 6)" autocomplete="off">
+          <div class="flex flex--col gap--2" id="resultado-pokemon"></div>
+        </div>
+        <div class="cartao p--4 flex flex--col gap--2 hidden" id="convite-assinar">
+          <span class="text--sm weight--semibold">Fichários por Pokémon são para assinantes</span>
+          <span class="text--sm text--muted">Escolha um Pokémon e acompanhe todas as cartas dele, de todas as coleções. Os fichários por coleção continuam liberados.</span>
+          <a href="/assinatura/" class="botao botao--primario self--start">Ver a assinatura</a>
+        </div>
+        <div class="flex flex--wrap gap--3" id="lista-meus"></div>
+      </div>
     </section>
 
     <!-- Uma coleção -->
     <section class="flex flex--col gap--4 hidden" id="tela-colecao">
-      <a href="/fichario/" class="text--sm text--muted self--start">← Todas as coleções</a>
+      <a href="/fichario/" class="text--sm text--muted self--start" id="voltar-lista">← Todas as coleções</a>
 
       <div class="cartao p--5 flex flex--col gap--3">
         <div class="flex flex--wrap items--center gap--3">
@@ -85,6 +109,10 @@
           <div class="flex flex--col gap--1 flex--1">
             <h1 class="text--xl weight--bold" id="colecao-nome"></h1>
             <span class="text--sm text--muted" id="colecao-serie"></span>
+          </div>
+          <div class="flex gap--2 hidden" id="acoes-pessoal">
+            <button type="button" class="botao botao--secundario botao--pequeno" id="btn-renomear">Renomear</button>
+            <button type="button" class="botao botao--secundario botao--pequeno" id="btn-apagar-fichario">Apagar</button>
           </div>
         </div>
         <div class="flex flex--col gap--1">

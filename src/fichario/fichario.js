@@ -48,8 +48,9 @@ const soma = (valores) => valores.reduce((total, v) => total + v, 0);
  * @param {object[]} p.cartas  linhas de carta_cache da coleção
  * @param {object[]} p.itens   itens do usuário nesta coleção (id, carta_id, quantidade, preco_pago_brl, preco_pago_usd)
  * @param {Record<string, number>} [p.valores] valor em US$ do que o usuário tem de cada carta (variante e estado já considerados)
+ * @param {boolean} [p.ordenar] false quando quem chama já mandou as cartas na ordem que quer (fichário por Pokémon: da coleção mais nova para a mais antiga)
  */
-export function montarFichario({ colecao, cartas, itens, valores = {} }) {
+export function montarFichario({ colecao, cartas, itens, valores = {}, ordenar = true }) {
   const porCarta = new Map();
   for (const item of itens) {
     const lista = porCarta.get(item.carta_id) ?? [];
@@ -57,13 +58,14 @@ export function montarFichario({ colecao, cartas, itens, valores = {} }) {
     porCarta.set(item.carta_id, lista);
   }
 
-  const ordenadas = [...cartas].sort((a, b) => compararNumeros(a.numero, b.numero) || a.nome.localeCompare(b.nome));
+  const ordenadas = ordenar ? [...cartas].sort((a, b) => compararNumeros(a.numero, b.numero) || a.nome.localeCompare(b.nome)) : cartas;
   const fichas = ordenadas.map((carta) => {
     const meus = porCarta.get(carta.id) ?? [];
     return {
       id: carta.id,
       nome: carta.nome,
       numero: carta.numero,
+      colecao: carta.set_nome ?? null,
       raridade: carta.raridade,
       imagem: carta.imagem_pequena,
       precoUsd: precoPadraoDaCarta(carta),

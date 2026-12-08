@@ -107,6 +107,22 @@ export async function cartasDaColecao(colecaoId) {
   return cartas;
 }
 
+/**
+ * Todas as cartas de um Pokémon (pelo número da Pokédex nacional), de todas as coleções. Cartas com mais de um Pokémon
+ * ("Charizard & Braixen GX") entram nos dois. O número vem do nosso código e é validado aqui antes de ir para a consulta.
+ */
+export async function cartasDoPokemon(pokedex) {
+  const numero = Number(pokedex);
+  if (!Number.isInteger(numero) || numero < 1 || numero > 5000) throw new Error('Pokémon inválido');
+  const cartas = [];
+  for (let pagina = 1; pagina <= 8; pagina += 1) {
+    const dados = await chamar(`/cards?q=${encodeURIComponent(`nationalPokedexNumbers:${numero}`)}&page=${pagina}&pageSize=250`);
+    cartas.push(...(dados.data ?? []));
+    if (cartas.length >= (dados.totalCount ?? 0) || !(dados.data ?? []).length) break;
+  }
+  return cartas;
+}
+
 export async function obterCarta(id) {
   const dados = await chamar(`/cards/${encodeURIComponent(id)}`);
   return dados.data;

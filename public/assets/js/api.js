@@ -80,8 +80,9 @@ export function frasePlanoGratis(cota) {
  */
 export function avisarComAssinatura(elemento, erro) {
   avisar(elemento, erro.message);
-  if (elemento && erro.status === 429 && erro.corpo?.limiteDiario) {
-    const link = el('a', 'weight--semibold', ' Assinar sem limite');
+  // 429 = acabou a cota do dia do plano grátis; 403 "soAssinante" = o recurso é só de quem assina (ex.: fichário por Pokémon).
+  if (elemento && ((erro.status === 429 && erro.corpo?.limiteDiario) || (erro.status === 403 && erro.corpo?.soAssinante))) {
+    const link = el('a', 'weight--semibold', erro.corpo?.soAssinante ? ' Ver a assinatura' : ' Assinar sem limite');
     link.href = '/assinatura/';
     elemento.append(link);
   }

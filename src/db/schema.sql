@@ -324,6 +324,39 @@ CREATE TABLE IF NOT EXISTS colecao_set (
 );
 CREATE INDEX IF NOT EXISTS idx_carta_cache_set ON carta_cache(set_id);
 
+-- Fichários personalizados (só assinantes criam). Cada um é uma regra, não uma lista de cartas: hoje 'pokemon' (todas as
+-- cartas de um Pokémon, pelo número da Pokédex nacional); novos tipos entram como novas linhas de tipo/filtro, sem tabela nova.
+CREATE TABLE IF NOT EXISTS fichario_pessoal (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  nome TEXT NOT NULL,
+  tipo TEXT NOT NULL,                          -- 'pokemon'
+  pokedex INTEGER,                             -- filtro do tipo 'pokemon'
+  criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_fichario_pessoal_usuario ON fichario_pessoal(usuario_id);
+
+-- As cartas de cada Pokémon, compartilhadas por todos os usuários: busca-se na pokemontcg.io uma vez e vale para todos.
+CREATE TABLE IF NOT EXISTS pokemon_cartas_sync (
+  pokedex INTEGER PRIMARY KEY,
+  sync_em TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pokemon_carta (
+  pokedex INTEGER NOT NULL,
+  carta_id TEXT NOT NULL REFERENCES carta_cache(id),
+  PRIMARY KEY (pokedex, carta_id)
+);
+
+-- Lista dos Pokémon (número da Pokédex e nome), para a pessoa escolher pelo nome. Vem da PokeAPI uma vez e dura semanas.
+CREATE TABLE IF NOT EXISTS pokemon_especie (
+  pokedex INTEGER PRIMARY KEY,
+  nome TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pokemon_especie_sync (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  sync_em TEXT NOT NULL
+);
+
 -- Painel do mercado (página inicial): preços atuais de cartas raras vindos da TCGdex, que atualiza todo dia
 -- (a pokemontcg.io, nossa fonte da coleção, tem preços com semanas ou meses de atraso e não serve para "em alta").
 -- O id é o da TCGdex ("sv03.5-199"), que NÃO é o da pokemontcg.io ("sv3pt5-199"): são tabelas independentes.
