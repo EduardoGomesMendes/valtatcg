@@ -154,6 +154,22 @@ quantas faltam, o custo para completar e o valor do que a pessoa tem.
 - Custo para completar = preço da versão comum (mesma regra da busca) de cada carta que falta, em estado quase perfeito:
   é uma estimativa, e a tela diz isso. Carta sem preço é contada à parte, não vira zero escondido.
 - Nomes de coleções e cartas vêm em inglês (a fonte só entrega assim).
+### Aba própria e fichários por Pokémon (2026-12-07)
+
+- O fichário é a 2ª aba da barra inferior (`/fichario/`); "Ver fichário" nas cartas mais valiosas leva a ele.
+- A lista de coleções mostra, por coleção, o valor do que a pessoa tem e o custo da coleção. O custo só aparece nas
+  coleções já baixadas (`cartas_sync_em`): nas outras a soma seria parcial, e o servidor devolve `null` em vez de inventar.
+- **Fichário personalizado (só assinante cria, renomeia e apaga):** `/fichario/?meu=ID`, rotas `GET/POST /fichario/pessoais`,
+  `GET/PATCH/DELETE /fichario/pessoais/:id` e `GET /fichario/pokemon?q=` (busca por nome ou número da Pokédex).
+  O fichário é uma REGRA (tabela `fichario_pessoal`: tipo + filtro), não uma lista de cartas; hoje só `tipo = 'pokemon'`
+  (número da Pokédex nacional). Novos tipos entram como novas linhas/filtros, sem tabela nova.
+- As cartas de cada Pokémon são compartilhadas por todos (`pokemon_carta`, `pokemon_cartas_sync`), buscadas na
+  pokemontcg.io (`nationalPokedexNumbers:N`) e guardadas por 3 dias. A lista de Pokémon (nome + Pokédex) vem da PokeAPI,
+  uma chamada, guardada 30 dias (`pokemon_especie`). O número da Pokédex só vai à consulta externa se estiver nessa lista.
+- Quem cancela a assinatura continua VENDO e abrindo o que criou; só não cria, renomeia nem apaga (403 com `soAssinante`).
+  Marcar "tenho" segue sendo `POST /colecao`, com a cota do plano grátis. Apagar o fichário não apaga cartas da coleção.
+- Cada fichário é de uma conta: o de outra pessoa dá 404.
+
 
 ## Painel do mercado (página inicial, aberto a visitantes)
 
