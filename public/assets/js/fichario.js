@@ -50,6 +50,12 @@ function cartaoDaColecao(c) {
   barra.max = Math.max(1, c.total);
   barra.value = Math.min(c.tenho, barra.max);
   cartao.append(barra);
+
+  // Dinheiro: o valor do que a pessoa tem sempre aparece; o custo só das coleções já abertas (nas outras a soma seria parcial).
+  const dinheiro = [];
+  if (c.valorQueTenhoUsd > 0) dinheiro.push(`Tenho ${preco(c.valorQueTenhoUsd)}`);
+  if (c.custoTotalUsd !== null && c.custoTotalUsd > 0) dinheiro.push(`Coleção ${preco(c.custoTotalUsd)}`);
+  if (dinheiro.length) cartao.append(el('span', 'text--xs text--muted', dinheiro.join(' · ')));
   return cartao;
 }
 
@@ -89,7 +95,9 @@ function desenharLista() {
 async function abrirLista() {
   $telaLista.classList.remove('hidden');
   try {
-    todasAsColecoes = (await api('/fichario/colecoes')).colecoes;
+    // O câmbio vem junto: os cartões mostram valores em dinheiro.
+    const [resposta] = await Promise.all([api('/fichario/colecoes'), carregarCambio()]);
+    todasAsColecoes = resposta.colecoes;
     avisar($avisoLista, null);
   } catch (erro) {
     avisar($avisoLista, erro.message);
@@ -205,6 +213,9 @@ function desenharResumo() {
   $barra.max = Math.max(1, alvo.total);
   $barra.value = alvo.tenho;
 
+  const custoTotal = alvo.custoTotalUsd;
+  const semPrecoTotal = soPrincipal ? null : resumo.semPrecoTotal;
+  document.getElementById('colecao-custo-total').textContent = custoTotal > 0 ? `${preco(custoTotal)}${semPrecoTotal ? ` + ${quantas(semPrecoTotal, 'carta sem preço', 'cartas sem preço')}` : ''}` : '—';
   document.getElementById('colecao-faltam').textContent = String(faltam);
   document.getElementById('colecao-custo').textContent = faltam === 0 ? '—' : `${preco(custo)}${semPreco ? ` + ${quantas(semPreco, 'carta sem preço', 'cartas sem preço')}` : ''}`;
   document.getElementById('colecao-valor').textContent = resumo.valorQueTenhoUsd > 0 ? preco(resumo.valorQueTenhoUsd) : '—';

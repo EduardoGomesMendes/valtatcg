@@ -12,7 +12,7 @@ import { fatorDoEstado, estadoCanonico } from './estados.js';
  */
 export function listar(usuarioId) {
   const linhas = db.prepare(`
-    SELECT ci.*, cc.nome, cc.set_nome, cc.numero, cc.raridade,
+    SELECT ci.*, cc.nome, cc.set_id, cc.set_nome, cc.numero, cc.raridade,
            cc.imagem_pequena, cc.imagem_grande, cc.preco_mercado_usd,
            cc.precos_variantes, cc.preco_data_api AS preco_data
     FROM colecao_item ci

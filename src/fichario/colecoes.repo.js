@@ -80,3 +80,16 @@ export function itensDoUsuarioNaColecao(usuarioId, id) {
     WHERE ci.usuario_id = ? AND cc.set_id = ?
   `).all(Number(usuarioId), id);
 }
+
+/**
+ * O que a lista precisa para somar o custo de cada coleção: as cartas só das coleções que já foram baixadas.
+ * As outras não têm todas as cartas no cache, então somar o que há daria um custo falso (parcial).
+ */
+export function cartasDasColecoesBaixadas() {
+  return db.prepare(`
+    SELECT cc.id, cc.set_id, cc.numero, cc.preco_mercado_usd, cc.precos_variantes
+    FROM carta_cache cc
+    JOIN colecao_set cs ON cs.id = cc.set_id
+    WHERE cs.cartas_sync_em IS NOT NULL
+  `).all();
+}

@@ -29,7 +29,7 @@ export function ehPrincipal(numero, totalImpresso) {
   return /^\d+$/.test(String(numero ?? '')) && Number(numero) <= totalImpresso;
 }
 
-function precoPadraoDaCarta(carta) {
+export function precoPadraoDaCarta(carta) {
   let variantes = {};
   try {
     variantes = JSON.parse(carta.precos_variantes ?? '{}');
@@ -98,9 +98,12 @@ export function montarFichario({ colecao, cartas, itens, valores = {} }) {
       principal: {
         total: principais.length,
         tenho: principais.length - faltamPrincipais.length,
+        custoTotalUsd: custo(principais),
         custoParaCompletarUsd: custo(faltamPrincipais),
         faltamSemPreco: faltamPrincipais.filter((f) => f.precoUsd === null).length,
       },
+      custoTotalUsd: custo(fichas),
+      semPrecoTotal: fichas.filter((f) => f.precoUsd === null).length,
       custoParaCompletarUsd: custo(faltam),
       faltamSemPreco: faltam.filter((f) => f.precoUsd === null).length,
       valorQueTenhoUsd: soma(fichas.map((f) => valores[f.id] ?? 0)),

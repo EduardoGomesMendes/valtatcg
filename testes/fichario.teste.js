@@ -46,6 +46,8 @@ ok('o preço padrão é o da versão comum, não o da reverse', f.cartas[0].prec
 ok('totais: 4 cartas, 2 tenho, 2 faltam, 2 repetidas', f.resumo.total === 4 && f.resumo.tenho === 2 && f.resumo.faltam === 2 && f.resumo.repetidas === 2);
 ok('custo para completar soma só o que falta (carta sem preço não entra e é contada à parte)',
   f.resumo.custoParaCompletarUsd === 2 && f.resumo.faltamSemPreco === 1);
+ok('custo da coleção inteira soma todas as cartas com preço (1+50); a sem preço é contada à parte',
+  f.resumo.custoTotalUsd === 53 && f.resumo.semPrecoTotal === 1 && f.resumo.principal.custoTotalUsd === 3);
 ok('a conta "só as numeradas" deixa a secreta de fora: 3 cartas, 1 tenho, custo 2',
   f.resumo.principal.total === 3 && f.resumo.principal.tenho === 1 && f.resumo.principal.custoParaCompletarUsd === 2);
 ok('valor do que a pessoa tem vem dos valores informados', f.resumo.valorQueTenhoUsd === 53);
@@ -141,6 +143,9 @@ const dabia = await bia.get('/fichario/colecoes/ft1');
 ok('o fichário é de cada pessoa: a Bia não vê as cartas da Ana', dabia.j.resumo.tenho === 0);
 const listaDepois = await ana.get('/fichario/colecoes');
 ok('a lista mostra o progresso (1 de 4)', listaDepois.j.colecoes.find((c) => c.id === 'ft1').tenho === 1);
+const ft1 = listaDepois.j.colecoes.find((c) => c.id === 'ft1');
+ok('a lista traz o valor do que a pessoa tem e o custo da coleção já baixada (1+2+3+4)', ft1.valorQueTenhoUsd === 2 && ft1.custoTotalUsd === 10, JSON.stringify([ft1.valorQueTenhoUsd, ft1.custoTotalUsd]));
+ok('coleção ainda não baixada não inventa custo: vem null', listaDepois.j.colecoes.find((c) => c.id === 'ft2').custoTotalUsd === null);
 
 // No plano grátis marcar uma carta gasta a cota do dia (1 por dia): o fichário não abre uma porta lateral para o limite.
 const segunda = await ana.post('/colecao', { cartaId: 'ft1-3' });
