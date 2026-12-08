@@ -17,7 +17,7 @@ const $avisoCota = document.getElementById('aviso-cota');
 
 const parametros = new URLSearchParams(window.location.search);
 const idDaUrl = parametros.get('colecao');
-// "?meu=3" abre um fichário personalizado (de Pokémon); sem ele, "?colecao=..." abre uma coleção.
+// "?meu=3" abre um fichário personalizado (geral, de Pokémon ou de coleção); sem ele, "?colecao=..." abre uma coleção.
 const meuId = /^\d{1,12}$/.test(parametros.get('meu') ?? '') ? parametros.get('meu') : null;
 const caminhoDoFichario = () => (meuId ? `/fichario/pessoais/${meuId}` : `/fichario/colecoes/${encodeURIComponent(idDaUrl)}`);
 
@@ -140,6 +140,11 @@ function cartaoDoMeu(f) {
   const cartao = el('a', 'cartao fichario--colecao p--3 flex flex--col gap--2', '');
   cartao.href = `/fichario/?meu=${encodeURIComponent(f.id)}`;
   cartao.append(el('span', 'text--sm weight--semibold carta--nome', f.nome));
+  if (f.tipo === 'geral') {
+    // Livre: sem total nem "falta", só quantas cartas diferentes estão guardadas.
+    cartao.append(el('span', 'text--xs text--muted', `Geral · ${quantas(f.tenho, 'carta', 'cartas')}`));
+    return cartao;
+  }
   if (!f.baixado) {
     cartao.append(el('span', 'text--xs text--muted', 'Toque para carregar as cartas'));
     return cartao;
@@ -171,7 +176,28 @@ async function abrirMeus() {
   const $lista = document.getElementById('lista-meus');
   limpar($lista);
   resposta.fichariosPessoais.forEach((f) => $lista.append(cartaoDoMeu(f)));
-  if (resposta.podeCriar) ligarCriacao();
+  if (resposta.podeCriar) {
+    ligarCriacao();
+    ligarCriacaoGeral();
+  }
+}
+
+function ligarCriacaoGeral() {
+  const $form = document.getElementById('form-geral');
+  $form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const $nome = document.getElementById('nome-geral');
+    const botao = $form.querySelector('button[type="submit"]');
+    botao.disabled = true;
+    avisar($avisoMeus, null);
+    try {
+      const { fichario } = await api('/fichario/pessoais', { method: 'POST', body: JSON.stringify({ tipo: 'geral', nome: $nome.value }) });
+      window.location.href = `/fichario/?meu=${encodeURIComponent(fichario.id)}`;
+    } catch (erro) {
+      avisarComAssinatura($avisoMeus, erro);
+      botao.disabled = false;
+    }
+  });
 }
 
 let temporizador = null;
@@ -229,6 +255,9 @@ let soPrincipal = false;
 let cota = null;
 const fichas = new Map(); // id da carta → elemento, para atualizar uma carta sem redesenhar a grade
 
+/** Fichário geral: livre, sem lista do que falta (só mostra o que a pessoa guardou nele). */
+const ehGeral = () => dados?.pessoal?.tipo === 'geral';
+
 const $grade = document.getElementById('grade-cartas');
 
 function textoDoEstado(carta) {
@@ -242,7 +271,14 @@ function pintarFicha(ficha, carta) {
   const area = ficha.querySelector('.ficha--estado');
   limpar(area);
 
-  if (carta.tenho) {
+  if (ehGeral()) {
+    // No fichário geral toda carta está guardada: o botão a tira DAQUI (ela continua na coleção).
+    area.append(el('span', 'text--xs weight--semibold text--success', carta.quantidade > 1 ? `Qtd: ${carta.quantidade}` : 'Qtd: 1'));
+    const tirar = el('button', 'botao botao--secundario botao--pequeno ficha--acao', 'Tirar do fichário');
+    tirar.type = 'button';
+    tirar.addEventListener('click', () => tirarDoFichario(carta, tirar));
+    area.append(tirar);
+  } else if (carta.tenho) {
     area.append(el('span', 'text--xs weight--semibold text--success', textoDoEstado(carta)));
     const tirar = el('button', 'botao botao--secundario botao--pequeno ficha--acao', 'Tirar');
     tirar.type = 'button';
@@ -269,7 +305,7 @@ function criarFicha(carta) {
   link.append(img);
   ficha.append(link);
   ficha.append(el('span', 'text--xs weight--semibold ficha--nome', `#${carta.numero ?? '?'} ${carta.nome}`));
-  if (meuId && carta.colecao) ficha.append(el('span', 'text--xs text--muted', carta.colecao));
+  if (meuId && carta.colecao && dados?.pessoal?.tipo !== 'set') ficha.append(el('span', 'text--xs text--muted', carta.colecao));
   ficha.append(el('span', 'text--xs text--muted', carta.precoUsd === null ? 'sem preço' : preco(carta.precoUsd)));
   ficha.append(el('div', 'ficha--estado flex flex--col gap--1', ''));
   pintarFicha(ficha, carta);
@@ -288,6 +324,10 @@ function desenharGrade() {
   fichas.clear();
   const visiveis = dados.cartas.filter(cartaVisivel);
   if (!visiveis.length) {
+    if (ehGeral()) {
+      $grade.append(el('p', 'text--sm text--muted', 'Nenhuma carta aqui ainda. Ao adicionar uma carta pela Busca, ou ao editá-la na Coleção, escolha "Guardar no fichário".'));
+      return;
+    }
     $grade.append(el('p', 'text--sm text--muted', filtro === 'faltam' ? 'Nenhuma carta falta: a coleção está completa.' : filtro === 'tenho' ? 'Você ainda não marcou nenhuma carta desta coleção.' : 'Nenhuma carta.'));
     return;
   }
@@ -300,7 +340,27 @@ function desenharGrade() {
 
 const quantas = (n, singular, plural) => `${n} ${n === 1 ? singular : plural}`;
 
+function desenharResumoGeral() {
+  const { colecao, resumo } = dados;
+  document.getElementById('colecao-nome').textContent = colecao.nome;
+  document.getElementById('colecao-serie').textContent = 'Fichário geral · livre, sem lista do que falta';
+  const unidades = dados.cartas.reduce((total, c) => total + c.quantidade, 0);
+  document.getElementById('colecao-progresso').textContent = resumo.total
+    ? `${quantas(resumo.total, 'carta diferente', 'cartas diferentes')} · ${quantas(unidades, 'unidade', 'unidades')}`
+    : 'Nenhuma carta guardada ainda';
+  document.getElementById('colecao-barra').classList.add('hidden');
+  for (const id of ['stat-custo-total', 'stat-faltam', 'stat-custo', 'stat-repetidas', 'filtros', 'rotulo-principal', 'nota-precos']) {
+    document.getElementById(id).classList.add('hidden');
+  }
+  document.getElementById('colecao-valor').textContent = resumo.valorQueTenhoUsd > 0 ? preco(resumo.valorQueTenhoUsd) : '—';
+  document.getElementById('colecao-nota').textContent = 'O valor usa a versão e o estado que você informou em cada carta (uma estimativa). Tirar uma carta daqui não a apaga da sua coleção.';
+}
+
 function desenharResumo() {
+  if (ehGeral()) {
+    desenharResumoGeral();
+    return;
+  }
   const { colecao, resumo } = dados;
   // "Só as numeradas" troca os números do cabeçalho pelos da coleção principal (o "165" de "025/165").
   const alvo = soPrincipal ? resumo.principal : resumo;
@@ -372,6 +432,10 @@ async function atualizar() {
   const antes = new Map(dados.cartas.map((c) => [c.id, c]));
   dados = novo;
   desenharResumo();
+  if (ehGeral()) {
+    desenharGrade(); // quem sai do fichário some da lista; no geral não há marcar/tirar em massa, então redesenhar não incomoda
+    return;
+  }
   for (const carta of dados.cartas) {
     const ficha = fichas.get(carta.id);
     const velha = antes.get(carta.id);
@@ -392,6 +456,19 @@ async function marcarCarta(carta, botao) {
       cota = erro.corpo.cota;
       desenharCota();
     }
+    botao.disabled = false;
+  }
+}
+
+async function tirarDoFichario(carta, botao) {
+  if (!window.confirm(`Tirar "${carta.nome}" deste fichário? Ela continua na sua coleção.`)) return;
+  botao.disabled = true;
+  avisar($avisoColecao, null);
+  try {
+    for (const item of carta.itens) await api(`/colecao/${item.id}`, { method: 'PATCH', body: JSON.stringify({ ficharioId: null }) });
+    await atualizar();
+  } catch (erro) {
+    avisar($avisoColecao, erro.message);
     botao.disabled = false;
   }
 }
@@ -465,6 +542,38 @@ async function ligarAcoesDoPessoal() {
   });
 }
 
+/** Na tela de uma coleção: o botão que a põe entre os "Meus fichários" (para assinantes; quem já a tem vê o caminho até ela). */
+async function ligarAdicionarAosMeus() {
+  let lista;
+  try {
+    lista = await api('/fichario/pessoais');
+  } catch {
+    return; // sem a lista não há botão: a tela da coleção funciona do mesmo jeito.
+  }
+  const $botao = document.getElementById('btn-adicionar-set');
+  const jaTem = lista.fichariosPessoais.find((f) => f.tipo === 'set' && f.setId === idDaUrl);
+  if (jaTem) {
+    $botao.textContent = 'Nos meus fichários';
+    $botao.classList.remove('hidden', 'botao--primario');
+    $botao.classList.add('botao--secundario');
+    $botao.addEventListener('click', () => { window.location.href = `/fichario/?meu=${encodeURIComponent(jaTem.id)}`; });
+    return;
+  }
+  if (!lista.podeCriar) return;
+  $botao.classList.remove('hidden');
+  $botao.addEventListener('click', async () => {
+    $botao.disabled = true;
+    avisar($avisoColecao, null);
+    try {
+      const { fichario } = await api('/fichario/pessoais', { method: 'POST', body: JSON.stringify({ tipo: 'set', setId: idDaUrl }) });
+      window.location.href = `/fichario/?meu=${encodeURIComponent(fichario.id)}`;
+    } catch (erro) {
+      avisarComAssinatura($avisoColecao, erro);
+      $botao.disabled = false;
+    }
+  });
+}
+
 async function abrirColecao() {
   $telaLista.classList.add('hidden');
   $telaColecao.classList.remove('hidden');
@@ -482,7 +591,7 @@ async function abrirColecao() {
     return;
   }
   avisar($avisoColecao, null);
-  if (meuId) ligarAcoesDoPessoal();
+  if (meuId) ligarAcoesDoPessoal(); else ligarAdicionarAosMeus();
   document.title = `${dados.colecao.nome} · Fichário · ValtaTCG`;
   ligarControles();
   desenharResumo();

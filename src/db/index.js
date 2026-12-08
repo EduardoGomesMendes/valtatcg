@@ -47,6 +47,10 @@ function adicionarColunaSeFaltando(tabela, coluna, definicao) {
 adicionarColunaSeFaltando('colecao_item', 'preco_pago_brl', 'REAL');
 // Média de 1 dia do Cardmarket (o período de 24 h do ranking de valorização).
 adicionarColunaSeFaltando('mercado_carta', 'cm_media1_eur', 'REAL');
+// Fichário geral: em qual fichário a pessoa guardou o item (nulo = só na coleção). Apagar o fichário não apaga o item.
+adicionarColunaSeFaltando('colecao_item', 'fichario_id', 'INTEGER REFERENCES fichario_pessoal(id) ON DELETE SET NULL');
+// Fichário de uma coleção (set) que a pessoa adicionou aos seus fichários.
+adicionarColunaSeFaltando('fichario_pessoal', 'set_id', 'TEXT');
 adicionarColunaSeFaltando('usuarios', 'admin', 'INTEGER NOT NULL DEFAULT 0');
 adicionarColunaSeFaltando('usuarios', 'assinatura_status', "TEXT NOT NULL DEFAULT 'teste'");
 adicionarColunaSeFaltando('usuarios', 'teste_termina_em', 'TEXT');

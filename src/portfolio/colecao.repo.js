@@ -49,19 +49,19 @@ export function validarQuantidade(quantidade) {
   if (quantidade > QUANTIDADE_MAXIMA) throw new Error(`quantidade máxima por item: ${QUANTIDADE_MAXIMA.toLocaleString('pt-BR')}`);
 }
 
-export function adicionar({ usuarioId, cartaId, quantidade, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm }) {
+export function adicionar({ usuarioId, cartaId, quantidade, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm, ficharioId }) {
   validarQuantidade(quantidade);
   const info = db.prepare(`
-    INSERT INTO colecao_item (usuario_id, carta_id, quantidade, variante, condicao, preco_pago_usd, preco_pago_brl, adquirido_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO colecao_item (usuario_id, carta_id, quantidade, variante, condicao, preco_pago_usd, preco_pago_brl, adquirido_em, fichario_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     Number(usuarioId), cartaId, quantidade,
-    variante ?? null, condicao ?? null, precoPagoUsd ?? null, precoPagoBrl ?? null, adquiridoEm ?? null,
+    variante ?? null, condicao ?? null, precoPagoUsd ?? null, precoPagoBrl ?? null, adquiridoEm ?? null, ficharioId ?? null,
   );
   return db.prepare('SELECT * FROM colecao_item WHERE id = ?').get(info.lastInsertRowid);
 }
 
-export function atualizar(id, usuarioId, { quantidade, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm }) {
+export function atualizar(id, usuarioId, { quantidade, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm, ficharioId }) {
   const alvo = obter(id, usuarioId);
   if (!alvo) throw new Error('item não encontrado');
 
@@ -78,6 +78,8 @@ export function atualizar(id, usuarioId, { quantidade, variante, condicao, preco
   if (precoPagoUsd !== undefined) { sets.push('preco_pago_usd = ?'); valores.push(precoPagoUsd); }
   if (precoPagoBrl !== undefined) { sets.push('preco_pago_brl = ?'); valores.push(precoPagoBrl); }
   if (adquiridoEm !== undefined) { sets.push('adquirido_em = ?'); valores.push(adquiridoEm); }
+  // undefined = não mexe; null = tira do fichário (a carta continua na coleção).
+  if (ficharioId !== undefined) { sets.push('fichario_id = ?'); valores.push(ficharioId); }
 
   if (!sets.length) return alvo;
 

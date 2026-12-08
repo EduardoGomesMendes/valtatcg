@@ -119,3 +119,41 @@ export function campoData(valorInicial = null) {
   if (valorInicial) campo.value = valorInicial;
   return campo;
 }
+
+/* ---- Fichário onde guardar a carta ---- */
+
+/** { gerais: {id, nome}[], podeCriar }; preenchida por carregarFicharios(). */
+export let FICHARIOS = { gerais: [], podeCriar: false };
+
+/** Os fichários gerais da pessoa (para "Guardar em") e se ela pode usá-los (assinante). Sem a lista, o campo some e a carta vai só para a coleção. */
+export async function carregarFicharios() {
+  try {
+    const r = await api('/fichario/pessoais');
+    FICHARIOS = { gerais: r.fichariosPessoais.filter((f) => f.tipo === 'geral').map((f) => ({ id: f.id, nome: f.nome })), podeCriar: r.podeCriar };
+  } catch {
+    FICHARIOS = { gerais: [], podeCriar: false };
+  }
+  return FICHARIOS;
+}
+
+/**
+ * Campo "Guardar em": a carta sempre entra na coleção; aqui a pessoa escolhe também em qual fichário geral ela fica.
+ * Só aparece para quem pode usar fichários e tem algum criado (null = sem campo; quem ainda não tem nenhum recebe o caminho
+ * para criar o primeiro). Quem cancelou a assinatura ainda vê o fichário onde a carta já estava, só para olhar.
+ */
+export function campoFichario(valorInicial = null) {
+  if (!FICHARIOS.podeCriar) return null;
+  if (!FICHARIOS.gerais.length) {
+    const dica = document.createElement('span');
+    dica.className = 'text--xs text--muted';
+    dica.append('Quer separar suas cartas em pastas? ');
+    const link = document.createElement('a');
+    link.href = '/fichario/?aba=meus';
+    link.textContent = 'Crie um fichário geral.';
+    dica.append(link);
+    return dica;
+  }
+  const select = campoSelect('ficharioId', FICHARIOS.gerais.map((f) => [String(f.id), f.nome]), true, 'Nenhum (só na coleção)');
+  select.value = valorInicial !== null && FICHARIOS.gerais.some((f) => f.id === Number(valorInicial)) ? String(valorInicial) : '';
+  return campoComRotulo('Guardar no fichário', select, 'Opcional. A carta continua na sua coleção; o fichário só ajuda a separá-la.');
+}

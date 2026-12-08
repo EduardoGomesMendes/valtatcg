@@ -1,7 +1,7 @@
 import { api, avisar, avisarComAssinatura, el, limpar, dolar, dataSimples, prepararCabecalho, fecharAbertura } from './api.js';
 import { carregarCambio, cambioAtual, preco, formatarReais, elementoVariacao, notaDoCambio } from './moeda.js';
 import { PERIODOS, periodoDaChave, periodoInicial, recortar, variacaoDoPeriodo, maisValiosas, dataBr, hojeLocal, criarGrafico } from './grafico-colecao.js';
-import { VARIANTES, rotuloDaVariante, carregarEstados, campoSelect, campoEstado, campoComRotulo, campoPreco, campoData } from './opcoes-carta.js';
+import { VARIANTES, rotuloDaVariante, carregarEstados, carregarFicharios, campoFichario, FICHARIOS, campoSelect, campoEstado, campoComRotulo, campoPreco, campoData } from './opcoes-carta.js';
 
 prepararCabecalho();
 
@@ -172,6 +172,9 @@ function formularioEdicao(item, aoSalvar) {
 
   form.append(campoEstado(item.condicao ?? ''));
 
+  const campoGuardar = campoFichario(item.fichario_id);
+  if (campoGuardar) form.append(campoGuardar);
+
   const pago = pagoPorCartaBrl(item);
   form.append(campoComRotulo('Preço pago por carta (R$)', campoPreco(pago === null ? null : Number(pago.toFixed(2))), 'Com ele calculamos o seu ganho ou perda.'));
   form.append(campoComRotulo('Data da compra', campoData(/^\d{4}-\d{2}-\d{2}$/.test(item.adquirido_em ?? '') ? item.adquirido_em : null)));
@@ -203,6 +206,8 @@ function formularioEdicao(item, aoSalvar) {
           precoPagoBrl: dados.precoPagoBrl === '' ? null : Number(dados.precoPagoBrl),
           precoPagoUsd: null,
           adquiridoEm: dados.adquiridoEm || null,
+          // Só vai quando o campo existe (assinante com fichário): vazio tira a carta do fichário; ausente não mexe.
+          ...(dados.ficharioId !== undefined ? { ficharioId: dados.ficharioId ? Number(dados.ficharioId) : null } : {}),
         }),
       });
       aoSalvar(true);
@@ -244,6 +249,8 @@ function cartaoItem(item) {
   const detalhes = [`Qtd: ${item.quantidade}`];
   if (item.variante) detalhes.push(rotuloDaVariante(item.variante));
   if (item.condicao) detalhes.push(item.condicao);
+  const fichario = item.fichario_id ? FICHARIOS.gerais.find((g) => g.id === item.fichario_id) : null;
+  if (fichario) detalhes.push(`Fichário: ${fichario.nome}`);
   cartao.append(el('span', 'text--xs text--muted', detalhes.join(' · ')));
 
   const pago = pagoPorCartaBrl(item);
@@ -319,7 +326,7 @@ function mostrarMaisValiosas(itens) {
 async function carregar() {
   try {
     // A cotação precisa estar carregada antes de desenhar os cartões (o preço de cada carta é convertido na tela).
-    const [resumo, colecao] = await Promise.all([api('/colecao/resumo'), api('/colecao'), carregarCambio(), carregarEstados()]);
+    const [resumo, colecao] = await Promise.all([api('/colecao/resumo'), api('/colecao'), carregarCambio(), carregarEstados(), carregarFicharios()]);
 
     const formatar = resumo.moeda === 'BRL' ? formatarReais : dolar;
     $valorCusto.textContent = formatar(resumo.custo);

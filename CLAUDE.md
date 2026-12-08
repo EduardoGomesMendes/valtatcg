@@ -170,6 +170,26 @@ quantas faltam, o custo para completar e o valor do que a pessoa tem.
   Marcar "tenho" segue sendo `POST /colecao`, com a cota do plano grátis. Apagar o fichário não apaga cartas da coleção.
 - Cada fichário é de uma conta: o de outra pessoa dá 404.
 
+### Tipos de fichário e "Guardar no fichário" (2026-12-07)
+
+`fichario_pessoal.tipo` tem três valores; `POST /fichario/pessoais` recebe `tipo` (sem ele vale `pokemon`):
+- **`pokemon`** — regra: todas as cartas de um Pokémon, com "tenho/falta".
+- **`set`** — uma coleção oficial entre os "Meus fichários" (`set_id`; `{ tipo:'set', setId }`, nome = o da coleção). Botão
+  "Adicionar aos meus fichários" na tela da coleção. Uma por coleção: pedir de novo devolve a existente (`jaExistia`).
+  Mostra o mesmo "tenho/falta" da coleção. A aba "Coleções" continua com TODAS as coleções, para qualquer um.
+- **`geral`** — LIVRE: o app não calcula o que falta e não tem total (`total: null` na lista). A pessoa cria vários e dá o
+  nome (`{ tipo:'geral', nome }`, nome obrigatório). Só guarda o que a pessoa colocou nele.
+- **Guardar uma carta num geral:** `colecao_item.fichario_id` (nulo = só na coleção; FK `ON DELETE SET NULL`, e `apagar`
+  também solta os itens à mão). O item continua sendo da coleção, com cota e valor de sempre; o fichário só separa.
+  `POST /colecao` e `PATCH /colecao/:id` aceitam `ficharioId` (número, `null` = tirar, ausente = não mexe) e só aceitam
+  fichário GERAL da própria conta (400 senão). Escolher um fichário é de assinante (403 `soAssinante`); tirar é livre, e
+  manter o que já estava lá também (quem cancelou não perde a edição das cartas). Os de Pokémon/coleção não recebem cartas à
+  mão: eles se montam sozinhos. O campo "Guardar no fichário" (`opcoes-carta.js`: `carregarFicharios`/`campoFichario`) está
+  na busca e na edição da coleção; some para quem não pode, e sem nenhum geral mostra o caminho para criar o primeiro.
+- A regra de quem pode vive em `src/fichario/acesso.js` (`podeCriarPessoais`), compartilhada pela coleção e pelo fichário.
+- Tipos novos (que o usuário prometeu para depois) entram como novo valor de `tipo` + a conta em `listarComProgresso` e na
+  rota `GET /fichario/pessoais/:id`; a tela já ramifica por `dados.pessoal.tipo`.
+
 
 ## Lacrados (registro de produtos fechados)
 

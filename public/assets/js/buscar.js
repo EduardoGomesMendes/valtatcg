@@ -2,7 +2,7 @@ import { api, avisar, avisarComAssinatura, frasePlanoGratis, el, limpar, dataSim
 import { carregarCambio, preco, elementoVariacao } from './moeda.js';
 import { icone } from './icones.js';
 import { interpretarBusca, ordenarPorNome, pontuarNome } from './leitura-carta.js';
-import { VARIANTES, rotuloDaVariante, carregarEstados, campoSelect, campoEstado, campoComRotulo, campoPreco, campoData } from './opcoes-carta.js';
+import { VARIANTES, rotuloDaVariante, carregarEstados, carregarFicharios, campoFichario, campoSelect, campoEstado, campoComRotulo, campoPreco, campoData } from './opcoes-carta.js';
 
 prepararCabecalho();
 
@@ -61,6 +61,9 @@ function formularioAdicionar(carta, aoAdicionar) {
 
   form.append(campoEstado());
 
+  const campoGuardar = campoFichario();
+  if (campoGuardar) form.append(campoGuardar);
+
   // O preço pago é o que torna o ganho/perda e o gráfico da coleção reais: por isso fica à vista, com rótulo e explicação.
   const linhaPrecoData = el('div', 'linha--campos', '');
   linhaPrecoData.append(campoComRotulo('Preço pago por carta (R$)', campoPreco()));
@@ -105,6 +108,7 @@ function formularioAdicionar(carta, aoAdicionar) {
           condicao: dados.condicao || null,
           precoPagoBrl: dados.precoPagoBrl ? Number(dados.precoPagoBrl) : null,
           adquiridoEm: dados.adquiridoEm || null,
+          ...(dados.ficharioId ? { ficharioId: Number(dados.ficharioId) } : {}),
         }),
       });
       if (cotaDoDia) {
@@ -206,7 +210,7 @@ function cartaoResultado(carta, variacao) {
 // No celular o foco automático abre o teclado e esconde os resultados: só foca onde há mouse.
 if (window.matchMedia('(hover: hover)').matches) $form.nome.focus();
 
-const prontos = Promise.all([carregarCambio(), carregarPossuidas(), carregarCota(), carregarEstados()]);
+const prontos = Promise.all([carregarCambio(), carregarPossuidas(), carregarCota(), carregarEstados(), carregarFicharios()]);
 
 /** Consulta a busca do servidor (por nome, ou por número impresso quando vem da foto). */
 async function consultar(parametros) {

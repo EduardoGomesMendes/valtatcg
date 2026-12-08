@@ -330,7 +330,7 @@ CREATE TABLE IF NOT EXISTS fichario_pessoal (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
   nome TEXT NOT NULL,
-  tipo TEXT NOT NULL,                          -- 'pokemon'
+  tipo TEXT NOT NULL,                          -- 'pokemon' | 'geral' | 'set'
   pokedex INTEGER,                             -- filtro do tipo 'pokemon'
   criado_em TEXT NOT NULL DEFAULT (datetime('now'))
 );

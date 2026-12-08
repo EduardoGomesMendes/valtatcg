@@ -4,7 +4,7 @@ import { garantirColecoes, garantirCartas, garantirCartasDoPokemon } from '../..
 import { montarFichario, precoPadraoDaCarta, compararNumeros } from '../../fichario/fichario.js';
 import * as pessoais from '../../fichario/pessoais.repo.js';
 import { garantirEspecies, buscarEspecies } from '../../fichario/especies.js';
-import { estadoDoUsuario } from '../../assinaturas/assinaturas.repo.js';
+import { podeCriarPessoais, RECUSA_SO_ASSINANTE } from '../../fichario/acesso.js';
 import * as colecaoRepo from '../../portfolio/colecao.repo.js';
 import { criarLog } from '../../logger.js';
 
@@ -62,10 +62,6 @@ function valoresDoQueTem(usuarioId, itens) {
   return valores;
 }
 
-/** Criar, renomear e apagar fichários personalizados é de assinante (o administrador também pode). Ver o que já criou, não. */
-const podeCriarPessoais = (req) => req.usuario.admin || !estadoDoUsuario(req.usuario.id).gratis;
-const RECUSA_SO_ASSINANTE = { erro: 'Fichários personalizados são para assinantes.', soAssinante: true };
-
 const idNumerico = (valor) => /^\d{1,12}$/.test(String(valor));
 
 /** Nome do fichário: texto de 1 a 60 caracteres, ou null se não veio, ou false se veio mas não serve. */
@@ -73,6 +69,30 @@ function nomeValido(valor) {
   if (valor === undefined || valor === null || valor === '') return null;
   const nome = String(valor).replace(/\s+/g, ' ').trim();
   return nome.length >= 1 && nome.length <= 60 ? nome : false;
+}
+
+function fichaDaColecao(usuarioId, id) {
+  const colecao = repo.obterColecao(id);
+  const itens = repo.itensDoUsuarioNaColecao(usuarioId, id);
+  return montarFichario({ colecao, cartas: repo.cartasDaColecao(id), itens, valores: valoresDoQueTem(usuarioId, itens) });
+}
+
+/** Carrega a lista e as cartas de uma coleção (a primeira abertura busca na fonte); devolve a mensagem de erro, ou null se deu certo. */
+async function prepararColecao(id) {
+  try {
+    await garantirColecoes();
+  } catch (erro) {
+    log.warn(`lista de coleções indisponível: ${erro.message}`);
+    return { status: 502, erro: MENSAGEM_INSTAVEL };
+  }
+  if (!repo.obterColecao(id)) return { status: 404, erro: 'coleção não encontrada' };
+  try {
+    await garantirCartas(id);
+  } catch (erro) {
+    log.warn(`cartas da coleção ${id} indisponíveis: ${erro.message}`);
+    return { status: 502, erro: 'Não consegui carregar as cartas desta coleção agora. Tente de novo em instantes.' };
+  }
+  return null;
 }
 
 export function rotasFichario() {
@@ -95,25 +115,11 @@ export function rotasFichario() {
     // O id entra numa consulta da API externa: só o formato dos ids da pokemontcg.io passa.
     if (!/^[A-Za-z0-9.-]{1,40}$/.test(id)) return res.status(400).json({ erro: 'coleção inválida' });
 
-    try {
-      await garantirColecoes();
-    } catch (erro) {
-      log.warn(`lista de coleções indisponível: ${erro.message}`);
-      return res.status(502).json({ erro: MENSAGEM_INSTAVEL });
-    }
     // Só coleções que existem na lista oficial: ninguém dispara busca na API externa com um id inventado.
-    if (!repo.obterColecao(id)) return res.status(404).json({ erro: 'coleção não encontrada' });
+    const problema = await prepararColecao(id);
+    if (problema) return res.status(problema.status).json({ erro: problema.erro });
 
-    try {
-      await garantirCartas(id);
-    } catch (erro) {
-      log.warn(`cartas da coleção ${id} indisponíveis: ${erro.message}`);
-      return res.status(502).json({ erro: 'Não consegui carregar as cartas desta coleção agora. Tente de novo em instantes.' });
-    }
-
-    const colecao = repo.obterColecao(id);
-    const itens = repo.itensDoUsuarioNaColecao(req.usuario.id, id);
-    res.json(montarFichario({ colecao, cartas: repo.cartasDaColecao(id), itens, valores: valoresDoQueTem(req.usuario.id, itens) }));
+    res.json(fichaDaColecao(req.usuario.id, id));
   });
 
   /* ---- Fichários personalizados (criar, renomear e apagar: só assinantes; ver o que já tem: todos) ---- */
@@ -135,17 +141,47 @@ export function rotasFichario() {
     res.json({ fichariosPessoais: pessoais.listarComProgresso(req.usuario.id), podeCriar: podeCriarPessoais(req) });
   });
 
-  /** Cria o fichário de um Pokémon: { pokedex } escolhido na lista; o nome é opcional (o padrão é o do Pokémon). */
+  /**
+   * Cria um fichário. O tipo vem em "tipo":
+   *   geral    { nome }     livre: a pessoa guarda as cartas que quiser, sem lista do que falta
+   *   pokemon  { pokedex }  todas as cartas de um Pokémon; o nome é opcional (o padrão é o do Pokémon)
+   *   set      { setId }    uma coleção oficial entre os fichários dela, para completá-la; o nome é o da coleção
+   * Sem "tipo", vale pokemon (como era antes).
+   */
   rotas.post('/fichario/pessoais', async (req, res) => {
     if (!podeCriarPessoais(req)) return res.status(403).json(RECUSA_SO_ASSINANTE);
-    const pokedex = Number(req.body?.pokedex);
-    if (!Number.isInteger(pokedex) || pokedex < 1 || pokedex > 5000) return res.status(400).json({ erro: 'escolha um Pokémon da lista' });
+    const tipo = req.body?.tipo ?? 'pokemon';
+    if (!['geral', 'pokemon', 'set'].includes(tipo)) return res.status(400).json({ erro: 'tipo de fichário inválido' });
     const nomeInformado = nomeValido(req.body?.nome);
     if (nomeInformado === false) return res.status(400).json({ erro: 'o nome pode ter até 60 letras' });
     if (pessoais.contar(req.usuario.id) >= pessoais.LIMITE_POR_USUARIO) {
       return res.status(400).json({ erro: `você chegou ao limite de ${pessoais.LIMITE_POR_USUARIO} fichários` });
     }
 
+    if (tipo === 'geral') {
+      if (!nomeInformado) return res.status(400).json({ erro: 'dê um nome ao fichário (até 60 letras)' });
+      return res.status(201).json({ fichario: pessoais.criarGeral(req.usuario.id, { nome: nomeInformado }) });
+    }
+
+    if (tipo === 'set') {
+      const setId = String(req.body?.setId ?? '');
+      if (!/^[A-Za-z0-9.-]{1,40}$/.test(setId)) return res.status(400).json({ erro: 'coleção inválida' });
+      try {
+        await garantirColecoes();
+      } catch (erro) {
+        log.warn(`lista de coleções indisponível: ${erro.message}`);
+        return res.status(502).json({ erro: MENSAGEM_INSTAVEL });
+      }
+      const colecao = repo.obterColecao(setId);
+      if (!colecao) return res.status(404).json({ erro: 'coleção não encontrada' });
+      // Cada coleção entra uma vez só: pedir de novo devolve a que já existe.
+      const existente = pessoais.obterDeSet(req.usuario.id, setId);
+      if (existente) return res.json({ fichario: existente, jaExistia: true });
+      return res.status(201).json({ fichario: pessoais.criarDeSet(req.usuario.id, { nome: nomeInformado ?? colecao.nome, setId }) });
+    }
+
+    const pokedex = Number(req.body?.pokedex);
+    if (!Number.isInteger(pokedex) || pokedex < 1 || pokedex > 5000) return res.status(400).json({ erro: 'escolha um Pokémon da lista' });
     try {
       await garantirEspecies();
     } catch (erro) {
@@ -164,6 +200,26 @@ export function rotasFichario() {
   rotas.get('/fichario/pessoais/:id', async (req, res) => {
     const f = idNumerico(req.params.id) ? pessoais.obter(req.params.id, req.usuario.id) : null;
     if (!f) return res.status(404).json({ erro: 'fichário não encontrado' });
+
+    if (f.tipo === 'geral') {
+      // Livre: só as cartas que a pessoa guardou aqui, todas "tenho"; o app não calcula o que falta.
+      const itens = pessoais.itensDoFichario(req.usuario.id, f.id);
+      const cartas = pessoais.cartasDoFichario(req.usuario.id, f.id)
+        .sort((a, b) => String(a.set_nome).localeCompare(String(b.set_nome)) || compararNumeros(a.numero, b.numero));
+      const colecao = { id: String(f.id), nome: f.nome, serie: 'Fichário geral', total_impresso: 0, lancamento: null, logo: null, simbolo: null };
+      return res.json({
+        ...montarFichario({ colecao, cartas, itens, valores: valoresDoQueTem(req.usuario.id, itens), ordenar: false }),
+        pessoal: { id: f.id, tipo: f.tipo },
+      });
+    }
+
+    if (f.tipo === 'set') {
+      const problema = await prepararColecao(f.set_id);
+      if (problema) return res.status(problema.status).json({ erro: problema.erro });
+      const ficha = fichaDaColecao(req.usuario.id, f.set_id);
+      ficha.colecao.nome = f.nome;
+      return res.json({ ...ficha, pessoal: { id: f.id, tipo: f.tipo, setId: f.set_id } });
+    }
 
     try {
       await garantirCartasDoPokemon(f.pokedex);

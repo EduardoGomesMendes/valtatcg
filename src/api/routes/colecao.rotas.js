@@ -8,6 +8,8 @@ import { calcularResumo } from '../../portfolio/resumo.js';
 import * as cota from '../../portfolio/cota.repo.js';
 import { ORDEM_VARIANTES } from '../../portfolio/cartas.repo.js';
 import { estadoCanonico, listarEstados } from '../../portfolio/estados.js';
+import * as pessoais from '../../fichario/pessoais.repo.js';
+import { podeCriarPessoais, RECUSA_SO_ASSINANTE } from '../../fichario/acesso.js';
 
 /** Limite do plano grátis é 429 com o sinal para a tela oferecer a assinatura; o resto é erro de validação (400). */
 function respostaDeErro(res, erro) {
@@ -56,6 +58,23 @@ function dataOuNula(valor) {
   return t;
 }
 
+/**
+ * Fichário onde guardar o item: undefined = não veio (não mexe), null = sem fichário, número = um fichário GERAL da própria pessoa.
+ * Os de Pokémon e de coleção não recebem cartas à mão: eles mostram sozinhos o que a pessoa tem. Escolher um fichário é
+ * de assinante; tirar do fichário (null) é livre. Devolve { status, corpo } em vez de lançar, porque a recusa de
+ * quem não assina leva um sinal próprio para a tela.
+ */
+function ficharioEscolhido(req, valor, atual = null) {
+  if (valor === undefined) return { valor: undefined };
+  if (valor === null || valor === '') return { valor: null };
+  if (!/^\d{1,12}$/.test(String(valor))) return { status: 400, corpo: { erro: 'fichário inválido' } };
+  if (Number(valor) === atual) return { valor: atual }; // já estava lá (inclusive para quem cancelou depois)
+  if (!podeCriarPessoais(req)) return { status: 403, corpo: RECUSA_SO_ASSINANTE };
+  const f = pessoais.obter(valor, req.usuario.id);
+  if (!f || f.tipo !== 'geral') return { status: 400, corpo: { erro: 'escolha um dos seus fichários gerais' } };
+  return { valor: f.id };
+}
+
 const DIAS_DA_SERIE = 3650;
 
 export function rotasColecao() {
@@ -85,7 +104,7 @@ export function rotasColecao() {
 
   rotas.post('/colecao', async (req, res) => {
     try {
-      const { cartaId, quantidade = 1, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm } = req.body ?? {};
+      const { cartaId, quantidade = 1, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm, ficharioId } = req.body ?? {};
       if (!cartaId) return res.status(400).json({ erro: 'cartaId é obrigatório' });
       // O id vai para a URL da API externa: só o formato dos ids da pokemontcg.io ("swsh4-25", "sv3pt5-173") passa.
       if (typeof cartaId !== 'string' || !/^[A-Za-z0-9.-]{1,40}$/.test(cartaId)) {
@@ -104,6 +123,9 @@ export function rotasColecao() {
         adquiridoEm: dataOuNula(adquiridoEm),
       };
       colecaoRepo.validarQuantidade(dados.quantidade);
+      const destino = ficharioEscolhido(req, ficharioId);
+      if (destino.corpo) return res.status(destino.status).json(destino.corpo);
+      dados.ficharioId = destino.valor ?? null;
 
       // Garante a carta em cache antes de referenciá-la (colecao_item.carta_id é FK).
       if (!cartasRepo.obter(cartaId)) {
@@ -136,8 +158,10 @@ export function rotasColecao() {
   rotas.patch('/colecao/:id', (req, res) => {
     let reservado = 0;
     try {
-      const { quantidade, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm } = req.body ?? {};
+      const { quantidade, variante, condicao, precoPagoUsd, precoPagoBrl, adquiridoEm, ficharioId } = req.body ?? {};
       const atual = colecaoRepo.obter(req.params.id, req.usuario.id);
+      const destino = ficharioEscolhido(req, ficharioId, atual?.fichario_id ?? null);
+      if (destino.corpo) return res.status(destino.status).json(destino.corpo);
       const novaQuantidade = quantidade !== undefined ? Number(quantidade) : undefined;
 
       // Aumentar a quantidade de uma carta que já existe também é cadastrar cartas novas: gasta a cota do grátis.
@@ -156,6 +180,7 @@ export function rotasColecao() {
         precoPagoUsd: precoPagoUsd !== undefined ? dinheiroOuNulo(precoPagoUsd) : undefined,
         precoPagoBrl: precoPagoBrl !== undefined ? dinheiroOuNulo(precoPagoBrl) : undefined,
         adquiridoEm: dataOuNula(adquiridoEm),
+        ficharioId: destino.valor,
       });
       res.json({ item });
     } catch (erro) {

@@ -18,32 +18,91 @@ export function criarDePokemon(usuarioId, { nome, pokedex }) {
   return obter(Number(r.lastInsertRowid), usuarioId);
 }
 
+export function criarGeral(usuarioId, { nome }) {
+  const r = db.prepare("INSERT INTO fichario_pessoal (usuario_id, nome, tipo) VALUES (?, ?, 'geral')").run(Number(usuarioId), nome);
+  return obter(Number(r.lastInsertRowid), usuarioId);
+}
+
+export function criarDeSet(usuarioId, { nome, setId }) {
+  const r = db.prepare("INSERT INTO fichario_pessoal (usuario_id, nome, tipo, set_id) VALUES (?, ?, 'set', ?)").run(Number(usuarioId), nome, setId);
+  return obter(Number(r.lastInsertRowid), usuarioId);
+}
+
+/** O fichário que a pessoa já tem para esta coleção (cada coleção entra uma vez só). */
+export function obterDeSet(usuarioId, setId) {
+  return db.prepare("SELECT * FROM fichario_pessoal WHERE usuario_id = ? AND tipo = 'set' AND set_id = ?").get(Number(usuarioId), setId) ?? null;
+}
+
 /** Só devolve se o fichário é da pessoa: um id de outra conta é "não encontrado", como se não existisse. */
 export function obter(id, usuarioId) {
   return db.prepare('SELECT * FROM fichario_pessoal WHERE id = ? AND usuario_id = ?').get(Number(id), Number(usuarioId)) ?? null;
 }
 
 export function apagar(id, usuarioId) {
-  return db.prepare('DELETE FROM fichario_pessoal WHERE id = ? AND usuario_id = ?').run(Number(id), Number(usuarioId)).changes > 0;
+  // Os itens voltam a ser só da coleção (a chave estrangeira também faria isso, mas aqui não depende dela).
+  return emTransacao(() => {
+    db.prepare('UPDATE colecao_item SET fichario_id = NULL WHERE fichario_id = ? AND usuario_id = ?').run(Number(id), Number(usuarioId));
+    return db.prepare('DELETE FROM fichario_pessoal WHERE id = ? AND usuario_id = ?').run(Number(id), Number(usuarioId)).changes > 0;
+  });
 }
 
 export function renomear(id, usuarioId, nome) {
   return db.prepare('UPDATE fichario_pessoal SET nome = ? WHERE id = ? AND usuario_id = ?').run(nome, Number(id), Number(usuarioId)).changes > 0;
 }
 
-/** Os fichários da pessoa, do mais novo para o mais antigo, cada um com quantas cartas diferentes ela tem e quantas existem. */
+/**
+ * Os fichários da pessoa, do mais novo para o mais antigo. Cada um com quantas cartas diferentes ela tem:
+ *  pokemon  de quantas existem do Pokémon
+ *  set      de quantas a coleção tem (total oficial)
+ *  geral    sem total: é livre, o app não sabe o que "falta" (total nulo)
+ */
 export function listarComProgresso(usuarioId) {
   return db.prepare(`
-    SELECT fp.id, fp.nome, fp.tipo, fp.pokedex, fp.criado_em AS criadoEm,
-           (SELECT COUNT(*) FROM pokemon_carta pc WHERE pc.pokedex = fp.pokedex) AS total,
-           (SELECT COUNT(DISTINCT ci.carta_id) FROM colecao_item ci
-              JOIN pokemon_carta pc ON pc.carta_id = ci.carta_id AND pc.pokedex = fp.pokedex
-              WHERE ci.usuario_id = fp.usuario_id) AS tenho,
-           EXISTS (SELECT 1 FROM pokemon_cartas_sync s WHERE s.pokedex = fp.pokedex) AS baixado
+    SELECT fp.id, fp.nome, fp.tipo, fp.pokedex, fp.set_id AS setId, fp.criado_em AS criadoEm,
+           CASE fp.tipo
+             WHEN 'pokemon' THEN (SELECT COUNT(*) FROM pokemon_carta pc WHERE pc.pokedex = fp.pokedex)
+             WHEN 'set' THEN (SELECT cs.total FROM colecao_set cs WHERE cs.id = fp.set_id)
+             ELSE NULL END AS total,
+           CASE fp.tipo
+             WHEN 'pokemon' THEN (SELECT COUNT(DISTINCT ci.carta_id) FROM colecao_item ci
+                JOIN pokemon_carta pc ON pc.carta_id = ci.carta_id AND pc.pokedex = fp.pokedex
+                WHERE ci.usuario_id = fp.usuario_id)
+             WHEN 'set' THEN (SELECT COUNT(DISTINCT ci.carta_id) FROM colecao_item ci
+                JOIN carta_cache cc ON cc.id = ci.carta_id AND cc.set_id = fp.set_id
+                WHERE ci.usuario_id = fp.usuario_id)
+             ELSE (SELECT COUNT(DISTINCT ci.carta_id) FROM colecao_item ci WHERE ci.fichario_id = fp.id)
+           END AS tenho,
+           CASE fp.tipo
+             WHEN 'pokemon' THEN EXISTS (SELECT 1 FROM pokemon_cartas_sync s WHERE s.pokedex = fp.pokedex)
+             ELSE 1 END AS baixado
     FROM fichario_pessoal fp
     WHERE fp.usuario_id = ?
     ORDER BY fp.id DESC
   `).all(Number(usuarioId));
+}
+
+/** Os itens guardados num fichário geral, com a carta de cada um. */
+export function itensDoFichario(usuarioId, ficharioId) {
+  return db.prepare(`
+    SELECT ci.id, ci.carta_id, ci.quantidade, ci.preco_pago_brl, ci.preco_pago_usd
+    FROM colecao_item ci
+    WHERE ci.usuario_id = ? AND ci.fichario_id = ?
+  `).all(Number(usuarioId), Number(ficharioId));
+}
+
+export function cartasDoFichario(usuarioId, ficharioId) {
+  return db.prepare(`
+    SELECT DISTINCT cc.id, cc.nome, cc.numero, cc.raridade, cc.imagem_pequena, cc.preco_mercado_usd, cc.precos_variantes,
+           cc.set_id, cc.set_nome
+    FROM colecao_item ci
+    JOIN carta_cache cc ON cc.id = ci.carta_id
+    WHERE ci.usuario_id = ? AND ci.fichario_id = ?
+  `).all(Number(usuarioId), Number(ficharioId));
+}
+
+/** Os fichários gerais da pessoa (os que aceitam cartas guardadas à mão), para o campo "Guardar em". */
+export function listarGerais(usuarioId) {
+  return db.prepare("SELECT id, nome FROM fichario_pessoal WHERE usuario_id = ? AND tipo = 'geral' ORDER BY nome COLLATE NOCASE").all(Number(usuarioId));
 }
 
 /** As cartas de um Pokémon já no cache, com a data da coleção de cada uma (para ordenar da mais nova para a mais antiga). */

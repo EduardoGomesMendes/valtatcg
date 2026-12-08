@@ -86,6 +86,9 @@ echo.
 echo  --- fichario personalizado ---
 node testes/fichario-pessoal.teste.js
 echo.
+echo  --- fichario geral e de colecao ---
+node testes/fichario-geral.teste.js
+echo.
 echo  --- lacrados ---
 node testes/lacrados.teste.js
 echo.

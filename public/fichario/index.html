@@ -85,16 +85,28 @@
 
       <!-- Fichários personalizados: criar é para assinantes; quem não assina vê o convite -->
       <div class="flex flex--col gap--4 hidden" id="aba-meus">
-        <p class="text--sm text--muted">Um fichário por Pokémon: o app reúne todas as cartas dele, de todas as coleções, e você acompanha o que tem, o que falta e quanto custa.</p>
+        <p class="text--sm text--muted">Monte os seus fichários: um geral, para separar as cartas como quiser, um por Pokémon ou uma coleção para completar. Ao adicionar uma carta, você escolhe em qual fichário geral ela fica.</p>
         <p class="hidden" id="aviso-meus"></p>
-        <div class="cartao p--4 flex flex--col gap--3 hidden" id="novo-fichario">
-          <label class="text--sm weight--semibold" for="busca-pokemon">Novo fichário: qual Pokémon?</label>
-          <input class="campo campo--seguro" type="search" id="busca-pokemon" placeholder="Nome ou número da Pokédex (ex.: Charizard, 6)" autocomplete="off">
-          <div class="flex flex--col gap--2" id="resultado-pokemon"></div>
+        <div class="cartao p--4 flex flex--col gap--4 hidden" id="novo-fichario">
+          <form class="flex flex--col gap--2" id="form-geral">
+            <label class="text--sm weight--semibold" for="nome-geral">Novo fichário geral</label>
+            <span class="text--xs text--muted">Livre: o app não diz o que falta. Dê o nome que quiser (ex.: "Trocas", "Cartas de ouro", "Do meu filho").</span>
+            <div class="flex flex--wrap gap--2">
+              <input class="campo campo--seguro flex--1 fichario--busca" type="text" id="nome-geral" maxlength="60" placeholder="Nome do fichário" autocomplete="off" required>
+              <button type="submit" class="botao botao--primario">Criar</button>
+            </div>
+          </form>
+          <div class="flex flex--col gap--2">
+            <label class="text--sm weight--semibold" for="busca-pokemon">Novo fichário de um Pokémon</label>
+            <span class="text--xs text--muted">Reúne todas as cartas dele, de todas as coleções, e mostra o que falta.</span>
+            <input class="campo campo--seguro" type="search" id="busca-pokemon" placeholder="Nome ou número da Pokédex (ex.: Charizard, 6)" autocomplete="off">
+            <div class="flex flex--col gap--2" id="resultado-pokemon"></div>
+          </div>
+          <span class="text--xs text--muted">Quer completar uma coleção? Abra uma em "Coleções" e toque em "Adicionar aos meus fichários".</span>
         </div>
         <div class="cartao p--4 flex flex--col gap--2 hidden" id="convite-assinar">
-          <span class="text--sm weight--semibold">Fichários por Pokémon são para assinantes</span>
-          <span class="text--sm text--muted">Escolha um Pokémon e acompanhe todas as cartas dele, de todas as coleções. Os fichários por coleção continuam liberados.</span>
+          <span class="text--sm weight--semibold">Fichários personalizados são para assinantes</span>
+          <span class="text--sm text--muted">Crie fichários gerais com o nome que quiser, um por Pokémon ou de uma coleção para completar. Os fichários por coleção, na aba "Coleções", continuam liberados.</span>
           <a href="/assinatura/" class="botao botao--primario self--start">Ver a assinatura</a>
         </div>
         <div class="flex flex--wrap gap--3" id="lista-meus"></div>
@@ -112,6 +124,7 @@
             <h1 class="text--xl weight--bold" id="colecao-nome"></h1>
             <span class="text--sm text--muted" id="colecao-serie"></span>
           </div>
+          <button type="button" class="botao botao--primario botao--pequeno hidden" id="btn-adicionar-set">Adicionar aos meus fichários</button>
           <div class="flex gap--2 hidden" id="acoes-pessoal">
             <button type="button" class="botao botao--secundario botao--pequeno" id="btn-renomear">Renomear</button>
             <button type="button" class="botao botao--secundario botao--pequeno" id="btn-apagar-fichario">Apagar</button>
@@ -122,11 +135,11 @@
           <progress class="progresso" id="colecao-barra" max="100" value="0"></progress>
         </div>
         <div class="flex flex--wrap gap--4">
-          <div class="flex flex--col gap--1"><span class="rotulo">Custo da coleção</span><span class="text--md weight--semibold" id="colecao-custo-total">—</span></div>
-          <div class="flex flex--col gap--1"><span class="rotulo">Faltam</span><span class="text--md weight--semibold" id="colecao-faltam">—</span></div>
-          <div class="flex flex--col gap--1"><span class="rotulo">Custo para completar</span><span class="text--md weight--semibold" id="colecao-custo">—</span></div>
+          <div class="flex flex--col gap--1" id="stat-custo-total"><span class="rotulo">Custo da coleção</span><span class="text--md weight--semibold" id="colecao-custo-total">—</span></div>
+          <div class="flex flex--col gap--1" id="stat-faltam"><span class="rotulo">Faltam</span><span class="text--md weight--semibold" id="colecao-faltam">—</span></div>
+          <div class="flex flex--col gap--1" id="stat-custo"><span class="rotulo">Custo para completar</span><span class="text--md weight--semibold" id="colecao-custo">—</span></div>
           <div class="flex flex--col gap--1"><span class="rotulo">Valor do que você tem</span><span class="text--md weight--semibold" id="colecao-valor">—</span></div>
-          <div class="flex flex--col gap--1"><span class="rotulo">Repetidas</span><span class="text--md weight--semibold" id="colecao-repetidas">—</span></div>
+          <div class="flex flex--col gap--1" id="stat-repetidas"><span class="rotulo">Repetidas</span><span class="text--md weight--semibold" id="colecao-repetidas">—</span></div>
         </div>
         <p class="text--xs text--muted" id="colecao-nota"></p>
       </div>
@@ -144,7 +157,7 @@
       </div>
 
       <div class="grade--fichario" id="grade-cartas"></div>
-      <p class="text--xs text--muted">Os preços vêm do mercado americano (TCGplayer), em reais pela cotação do dia. O custo para completar usa o preço da versão comum de cada carta que falta, em estado quase perfeito (Near Mint): é uma estimativa, não um orçamento.</p>
+      <p class="text--xs text--muted" id="nota-precos">Os preços vêm do mercado americano (TCGplayer), em reais pela cotação do dia. O custo para completar usa o preço da versão comum de cada carta que falta, em estado quase perfeito (Near Mint): é uma estimativa, não um orçamento.</p>
     </section>
   </main>
 
