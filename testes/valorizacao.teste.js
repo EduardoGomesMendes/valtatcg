@@ -140,13 +140,11 @@ const trintaDepois = await pegar('?periodo=30d');
 ok('30 dias com histórico: lista quem subiu desde então (50 → 100 = +100%)', trintaDepois.j.juntandoDados === false && trintaDepois.j.cartas[0]?.id === 'r-1' && trintaDepois.j.cartas[0].variacaoPct === 100, JSON.stringify(trintaDepois.j));
 ok('nada de dado de pessoa na resposta', !/email|usuario/i.test(JSON.stringify(sete.j)));
 
-console.log('\n--- valorização: tela Coleção ---');
+console.log('\n--- valorização: tela Coleção (fora por enquanto) ---');
 
 const paginaColecao = fs.readFileSync(new URL('../public/colecao/index.html', import.meta.url), 'utf8');
-ok('a tela Coleção tem a seção no fim, com um botão por período do servidor (24 horas, 7 dias, 30 dias)',
-  paginaColecao.includes('id="valorizacao"') && Object.keys(PERIODOS).every((p) => paginaColecao.includes(`data-periodo="${p}"`)));
-ok('a seção vem depois de "Minhas cartas"', paginaColecao.indexOf('id="valorizacao"') > paginaColecao.indexOf('id="lista-itens"'));
-ok('a tela carrega o script da seção', paginaColecao.includes('../assets/js/valorizacao.js'));
+// Tirada da tela por pedido do dono (por enquanto): a rota e o script ficam prontos, a tela não os mostra nem carrega.
+ok('a tela Coleção NÃO mostra o ranking por enquanto', !paginaColecao.includes('id="valorizacao"') && !paginaColecao.includes('valorizacao.js'));
 const scriptValorizacao = fs.readFileSync(new URL('../public/assets/js/valorizacao.js', import.meta.url), 'utf8');
 ok('o script desenha só com textContent (nome de carta nunca vira HTML)', !/innerHTML|insertAdjacentHTML/.test(scriptValorizacao));
 

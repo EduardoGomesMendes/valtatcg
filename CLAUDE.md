@@ -229,7 +229,9 @@ Seção "O mercado hoje" na home, com quatro abas: **Em alta**, **Em queda**, **
 - A rota `GET /api/mercado/painel` é pública (antes do `exigirLogin`), com `Cache-Control: public, max-age=300`. As imagens vêm de
   `assets.tcgdex.net` (liberado no CSP). A home some com o painel inteiro se a API falhar ou não houver nada.
 - O painel diz de onde vêm os dados e que são movimentos de mercado, não recomendação de compra ou venda.
-- **Ranking "Cartas que mais valorizaram" (fim da tela Coleção, 2026-12-07):** `GET /api/mercado/valorizacao?periodo=1d|7d|30d`
+- **Ranking "Cartas que mais valorizaram" (2026-12-07) — TIRADO DA TELA COLEÇÃO por pedido do dono (por enquanto):** a rota, o
+  `valorizacao.js` e o histórico diário continuam prontos (o histórico segue juntando dados); para voltar, é recolocar a
+  `<section id="valorizacao">` e o script no `public/colecao/index.html` (está no commit `3eae222`). `GET /api/mercado/valorizacao?periodo=1d|7d|30d`
   (pública, cache 5 min; `public/assets/js/valorizacao.js`). É o mercado todo (as cartas acompanhadas em `mercado_carta`),
   não só as da pessoa. Cada período diz o que mede (`PERIODOS` em `src/mercado/ranking.js`, que o servidor devolve):
   **24 h** = média de 1 dia contra a de 7 (Cardmarket, piso € 10, porque a média de um dia vem de poucas vendas);
